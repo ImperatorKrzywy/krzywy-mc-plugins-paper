@@ -17,7 +17,7 @@ def identity(file):
     with ZipFile(file) as jar:
         for path in ("paper-plugin.yml", "plugin.yml"):
             if path in jar.namelist():
-                if jar.getinfo(path).file_size > 65536:
+                if jar.getinfo(path).file_size > 2 * 1024 * 1024:
                     raise ValueError(f"Za duży plik opisu: {path}")
                 meta = yaml.safe_load(jar.read(path))
                 name = meta["name"]
@@ -62,7 +62,10 @@ def deploy(sftp, directory, candidates, apply):
             if not stat.S_ISREG(entry.st_mode):
                 raise ValueError(f"JAR nie jest zwykłym plikiem: {remote}")
             with sftp.open(remote, "rb") as jar:
-                name = identity(jar)
+                try:
+                    name = identity(jar)
+                except (ValueError, KeyError, TypeError, yaml.YAMLError) as exc:
+                    raise ValueError(f"{entry.filename}: {exc}") from exc
             if name:
                 existing.setdefault(name, []).append(remote)
 
