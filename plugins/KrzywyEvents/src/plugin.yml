@@ -1,0 +1,13 @@
+name: KrzywyEvents
+version: '1.0.0'
+main: pl.krzywy.events.KrzywyEvents
+api-version: '26.3'
+softdepend: [GriefPrevention]
+commands:
+  event:
+    aliases: [krzywyevent]
+    permission: krzywyevents.admin
+    description: Zarządza zrzutami.
+permissions:
+  krzywyevents.admin:
+    default: op

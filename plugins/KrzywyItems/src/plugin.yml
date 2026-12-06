@@ -1,0 +1,14 @@
+name: KrzywyItems
+version: '1.2.4'
+main: com.imperatorkrzywy.krzywyitems.KrzywyItems
+api-version: '26.3'
+description: Przedmioty specjalne serwera Krzywego.
+commands:
+  krzywyitems:
+    description: Wydaje przedmiot graczowi.
+    usage: '/krzywyitems give <gracz> <holy_water|holy_water_random|kremowka|grzegorz_florida> [liczba]'
+    permission: krzywyitems.give
+permissions:
+  krzywyitems.give:
+    description: Pozwala wydawać przedmioty KrzywyItems.
+    default: op

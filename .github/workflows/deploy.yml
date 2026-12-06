@@ -1,0 +1,49 @@
+name: Wgraj pluginy przez SFTP
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Tag wydania z zakładki Releases
+        required: true
+      plugin:
+        description: Plugin do wgrania
+        type: choice
+        options: [wszystkie, KrzywyEvents, KrzywyLootboxes, KrzywyItems, KrzywyScoreboard]
+        default: wszystkie
+      apply:
+        description: Serwer jest zatrzymany. Wgraj pliki (odznaczone = podgląd)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: paper-sftp
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: minecraft
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ inputs.release }}
+      PLUGIN: ${{ inputs.plugin }}
+      APPLY: ${{ inputs.apply }}
+      SFTP_HOST: ${{ secrets.SFTP_HOST }}
+      SFTP_PORT: ${{ secrets.SFTP_PORT }}
+      SFTP_USER: ${{ secrets.SFTP_USER }}
+      SFTP_PASSWORD: ${{ secrets.SFTP_PASSWORD }}
+      SFTP_HOST_KEY: ${{ secrets.SFTP_HOST_KEY }}
+      SFTP_ROOT: ${{ vars.SFTP_ROOT }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pobierz wskazane wydanie
+        run: |
+          [[ "$RELEASE_TAG" =~ ^plugins-[0-9a-f]{12}$ ]]
+          if [[ "$PLUGIN" == wszystkie ]]; then pattern='Krzywy*.jar'; else pattern="$PLUGIN-*.jar"; fi
+          gh release download --dir download --pattern "$pattern" -- "$RELEASE_TAG"
+      - name: Sprawdź lub wgraj pliki
+        run: |
+          python -m pip install 'paramiko>=3.5,<5' 'PyYAML>=6,<7'
+          python scripts/deploy.py download

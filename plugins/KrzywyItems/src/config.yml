@@ -1,0 +1,26 @@
+# Zmiany wchodzą w życie po restarcie serwera.
+holy-water:
+  standard:
+    effect: minecraft:regeneration
+    name: Regeneracja I
+    seconds: 15
+    level: 1
+  random:
+    # Kolejno wagi dla 1, 2, 3... efektów. Zero wyłącza dany wynik.
+    count-weights: [75, 20, 5]
+    # Wagi są względne. Każdy efekt może wypaść tylko raz na butelkę.
+    effects:
+      - {effect: 'minecraft:speed', name: Szybkość I, seconds: 90, level: 1, weight: 30}
+      - {effect: 'minecraft:regeneration', name: Regeneracja I, seconds: 15, level: 1, weight: 25}
+      - {effect: 'minecraft:night_vision', name: Widzenie w ciemności, seconds: 180, level: 1, weight: 20}
+      - {effect: 'minecraft:fire_resistance', name: Ognioodporność, seconds: 60, level: 1, weight: 15}
+      - {effect: 'minecraft:strength', name: Siła I, seconds: 30, level: 1, weight: 10}
+
+florida:
+  strength-level: 20
+  strength-seconds: 20
+  choke:
+    delay-seconds: 5
+    interval-seconds: 3
+    hits: 6
+    hearts-per-hit: 1.5

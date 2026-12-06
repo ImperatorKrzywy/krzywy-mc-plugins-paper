@@ -1,0 +1,41 @@
+KrzywyEvents i KrzywyLootboxes — Paper 26.3
+
+Rozpakuj ZIP. Zatrzymaj serwer, wgraj oba JAR-y do plugins/ przez SFTP
+i uruchom serwer. Każdy JAR może działać osobno.
+
+ZRZUTY
+  /event start zrzuty czas:30m co:5m obszar:spawn prezent:usun nazwa:"Prezenty Mikołaja"
+  /event status
+  /event stop
+
+W konsoli wpisuj bez /. W razie konfliktu z innym pluginem użyj /krzywyevent.
+Parametr nazwa musi być ostatni. czas i co przyjmują sekundy (s), minuty (m)
+lub godziny (h). Opcjonalne lup:domyslny wstaw przed nazwa.
+Pierwsza próba zrzutu następuje od razu. Przy pustym serwerze lub braku
+wolnego miejsca w załadowanych chunkach zrzut jest pomijany.
+Koordynaty pojawiają się na czacie.
+
+prezent:zostaw — zwykła skrzynka zostaje, również po opróżnieniu.
+prezent:usun   — pusta skrzynka znika. Reszta znika przy końcu lub /event stop.
+prezent:10m    — skrzynka znika 10 minut od zrzutu, również po końcu eventu.
+
+W plugins/KrzywyEvents/config.yml możesz edytować obszary i pule.
+Domyślny spawn to promień 300 bloków wokół spawnu pierwszego świata.
+Pula domyslny losuje 4–6 różnych zwykłych itemów. Wyższa waga oznacza
+większą szansę w losowaniu. Zmiany konfiguracji są czytane przy starcie eventu.
+Jeśli GriefPrevention jest obecny, plugin omija jego działki. Przy błędzie
+odczytu działek zatrzymuje event. Restart zatrzymuje aktywny event.
+
+LOOTBOXY
+  /lootbox
+  /lootbox daj TwójNick podstawowa 1     (OP, gracz musi być online)
+  /lootbox otworz podstawowa
+  /lootbox otworz lepsza
+  /lootbox otworz epicka
+  /lootbox otworz legendarna
+
+Podstawowa zużywa jedną specjalną skrzynkę z ekwipunku, bez dodatkowej opłaty.
+Lepsza kosztuje 3 zwykłe diamenty, epicka 25 poziomów XP, legendarna 50 poziomów XP.
+Nagrody są losowane bez powtarzania itemów w ramach jednego otwarcia.
+Ceny i pule ustawisz w plugins/KrzywyLootboxes/config.yml.
+Po zmianie konfiguracji lootboxów zrestartuj serwer.

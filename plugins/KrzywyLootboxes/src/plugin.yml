@@ -1,0 +1,11 @@
+name: KrzywyLootboxes
+version: '1.0.0'
+main: pl.krzywy.loot.KrzywyLootboxes
+api-version: '26.3'
+commands:
+  lootbox:
+    aliases: [lootboxy]
+    description: Otwiera skrzynki z nagrodami.
+permissions:
+  krzywylootboxes.give:
+    default: op

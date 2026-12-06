@@ -1,0 +1,43 @@
+# levels oznacza poziomy XP, nie punkty doświadczenia.
+boxes:
+  podstawowa:
+    payment: token
+    rolls: 3
+    rewards:
+      - {item: COOKED_BEEF, amount: 8, weight: 55}
+      - {item: TORCH, amount: 16, weight: 45}
+      - {item: IRON_INGOT, amount: 4, weight: 25}
+      - {item: GOLDEN_CARROT, amount: 6, weight: 15}
+      - {item: DIAMOND, amount: 1, weight: 2}
+  lepsza:
+    payment: item
+    cost-item: DIAMOND
+    cost: 3
+    rolls: 3
+    rewards:
+      - {item: DIAMOND, amount: 2, weight: 45}
+      - {item: GOLDEN_APPLE, amount: 3, weight: 30}
+      - {item: EXPERIENCE_BOTTLE, amount: 24, weight: 25}
+      - {item: ENDER_PEARL, amount: 12, weight: 20}
+      - {item: NETHERITE_SCRAP, amount: 1, weight: 5}
+  epicka:
+    payment: levels
+    cost: 25
+    rolls: 3
+    rewards:
+      - {item: DIAMOND, amount: 6, weight: 45}
+      - {item: GOLDEN_APPLE, amount: 5, weight: 35}
+      - {item: EXPERIENCE_BOTTLE, amount: 32, weight: 30}
+      - {item: NETHERITE_SCRAP, amount: 2, weight: 12}
+      - {item: ENCHANTED_GOLDEN_APPLE, amount: 1, weight: 3}
+  legendarna:
+    payment: levels
+    cost: 50
+    rolls: 4
+    rewards:
+      - {item: DIAMOND, amount: 10, weight: 45}
+      - {item: GOLDEN_APPLE, amount: 8, weight: 35}
+      - {item: EXPERIENCE_BOTTLE, amount: 48, weight: 35}
+      - {item: NETHERITE_SCRAP, amount: 3, weight: 20}
+      - {item: NETHERITE_INGOT, amount: 1, weight: 6}
+      - {item: ENCHANTED_GOLDEN_APPLE, amount: 1, weight: 3}

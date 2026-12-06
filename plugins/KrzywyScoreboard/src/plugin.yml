@@ -1,0 +1,17 @@
+name: KrzywyScoreboard
+version: '1.2.0'
+main: com.imperatorkrzywy.scoreboard.KrzywyScoreboard
+api-version: '1.21'
+description: Statystyki gracza i rankingi Armii Krzywego.
+commands:
+  krscoreboard:
+    description: Pokaż lub ukryj statystyki.
+    usage: /krscoreboard [nick]
+    aliases: [scoreboard]
+  krtop:
+    description: Pokaż ranking graczy.
+    usage: /krtop [czas|smierci|moby|pvp]
+    aliases: [top]
+  kranking:
+    description: Wybierz kategorię rankingu w bocznym panelu.
+    usage: /kranking <czas|smierci|moby|pvp>
