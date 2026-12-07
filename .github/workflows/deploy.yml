@@ -40,9 +40,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Pobierz wskazane wydanie
         run: |
-          [[ "$RELEASE_TAG" =~ ^plugins-[0-9a-f]{12}$ ]]
+          tag=$(printf '%s' "$RELEASE_TAG" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
+          if [[ ! "$tag" =~ ^plugins-[0-9a-f]{12}$ ]]; then
+            echo "::error::Wpisz tag wydania w formacie plugins-XXXXXXXXXXXX (12 znaków szesnastkowych)."
+            exit 1
+          fi
           if [[ "$PLUGIN" == wszystkie ]]; then pattern='Krzywy*.jar'; else pattern="$PLUGIN-*.jar"; fi
-          gh release download --dir download --pattern "$pattern" -- "$RELEASE_TAG"
+          gh release download --dir download --pattern "$pattern" -- "$tag"
       - name: Sprawdź lub wgraj pliki
         run: |
           python -m pip install 'paramiko>=3.5,<5' 'PyYAML>=6,<7'
