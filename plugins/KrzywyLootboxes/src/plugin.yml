@@ -1,5 +1,5 @@
 name: KrzywyLootboxes
-version: '1.0.0'
+version: '1.1.0'
 main: pl.krzywy.loot.KrzywyLootboxes
 api-version: '26.3'
 commands:

@@ -19,3 +19,30 @@ pools:
       - {item: DIAMOND, min: 1, max: 3, weight: 7}
       - {item: NETHERITE_SCRAP, min: 1, max: 1, weight: 1}
       - {item: ENCHANTED_GOLDEN_APPLE, min: 1, max: 1, weight: 1}
+
+  zaopatrzenie:
+    min-rolls: 4
+    max-rolls: 5
+    items:
+      - {item: COOKED_BEEF, min: 8, max: 16, weight: 65}
+      - {item: ARROW, min: 8, max: 24, weight: 55}
+      - {item: TORCH, min: 8, max: 16, weight: 45}
+      - {item: IRON_INGOT, min: 2, max: 6, weight: 25}
+      - {item: GOLDEN_APPLE, min: 1, max: 2, weight: 9}
+      - {item: TOTEM_OF_UNDYING, min: 1, max: 1, weight: 1}
+  kopalnia:
+    min-rolls: 4
+    max-rolls: 5
+    items:
+      - {item: COAL, min: 6, max: 18, weight: 65}
+      - {item: COPPER_INGOT, min: 4, max: 12, weight: 55}
+      - {item: GOLD_INGOT, min: 2, max: 8, weight: 45}
+      - {item: REDSTONE, min: 4, max: 16, weight: 40}
+      - {item: DIAMOND, min: 1, max: 3, weight: 8}
+      - {item: NETHERITE_SCRAP, min: 1, max: 1, weight: 1}
+
+presets:
+  mikolajki: {nazwa: Prezenty Mikołaja, czas: 30m, co: 5m, obszar: spawn, prezent: usun}
+  zaopatrzenie: {nazwa: Zrzut Armii Krzywego, czas: 20m, co: 3m, obszar: spawn, prezent: 7m, lup: zaopatrzenie}
+  goraczka-zlota: {nazwa: Gorączka złota, czas: 15m, co: 4m, obszar: spawn, prezent: 6m, lup: kopalnia}
+  blysk: {nazwa: Błyskawiczny zrzut, czas: 5m, co: 1m, obszar: spawn, prezent: 2m}

@@ -39,6 +39,8 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
 
     @Override public void onEnable() {
         saveDefaultConfig();
+        getConfig().options().copyDefaults(true);
+        saveConfig();
         mark = new NamespacedKey(this, "gift");
         stateFile = new File(getDataFolder(), "skrzynki.yml");
         loadGifts();
@@ -59,11 +61,35 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
             } else if (args.length == 1 && args[0].equalsIgnoreCase("status")) {
                 sender.sendMessage(active == null ? "Żaden event nie trwa."
                     : active.name + " — pozostało " + Math.max(0, (active.end - System.currentTimeMillis() + 999) / 1000) + " s.");
+            } else if (args.length == 2 && args[0].equalsIgnoreCase("start")
+                && !args[1].equalsIgnoreCase("zrzuty")) {
+                reloadConfig();
+                String id = args[1].toLowerCase(Locale.ROOT);
+                if (id.equals("losowy")) {
+                    var presets = getConfig().getConfigurationSection("presets");
+                    if (presets == null || presets.getKeys(false).isEmpty())
+                        throw new IllegalArgumentException("Brak scenariuszy do losowania.");
+                    var ids = List.copyOf(presets.getKeys(false));
+                    id = ids.get(ThreadLocalRandom.current().nextInt(ids.size()));
+                }
+                var preset = section("presets", id);
+                Map<String, String> options = new HashMap<>();
+                for (String key : preset.getKeys(false)) options.put(key, preset.getString(key));
+                start(options);
             } else if (args.length >= 2 && args[0].equalsIgnoreCase("start") && args[1].equalsIgnoreCase("zrzuty")) {
                 start(parse(String.join(" ", Arrays.copyOfRange(args, 2, args.length))));
             } else {
-                sender.sendMessage(USAGE);
-                sender.sendMessage("/event status | /event stop");
+                sender.sendMessage("── KrzywyEvents ──");
+                sender.sendMessage("/event start <scenariusz> — uruchamia gotowy event");
+                sender.sendMessage("/event start losowy — losuje scenariusz");
+                var presets = getConfig().getConfigurationSection("presets");
+                if (presets != null) presets.getKeys(false).forEach(id ->
+                    sender.sendMessage("  " + id + " — " + presets.getString(id + ".nazwa", id)));
+                sender.sendMessage("/event status — czas do końca | /event stop — zakończ");
+                sender.sendMessage("Własny zrzut:");
+                sender.sendMessage("/event start zrzuty czas:30m co:5m obszar:spawn");
+                sender.sendMessage("Dopisz lup:<pula>, prezent:<opcja> i na końcu nazwa:<tekst>.");
+                sender.sendMessage("prezent:usun | prezent:zostaw | prezent:10m");
             }
         } catch (IllegalArgumentException ex) {
             sender.sendMessage("KrzywyEvents: " + ex.getMessage());

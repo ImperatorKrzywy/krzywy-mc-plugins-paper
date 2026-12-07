@@ -1,6 +1,8 @@
 # levels oznacza poziomy XP, nie punkty doświadczenia.
 boxes:
   podstawowa:
+    name: Zapas Poborowego
+    jackpot-percent: 0.15
     payment: token
     rolls: 3
     rewards:
@@ -10,6 +12,8 @@ boxes:
       - {item: GOLDEN_CARROT, amount: 6, weight: 15}
       - {item: DIAMOND, amount: 1, weight: 2}
   lepsza:
+    name: Kufer Kwatermistrza
+    jackpot-percent: 0.5
     payment: item
     cost-item: DIAMOND
     cost: 3
@@ -21,6 +25,8 @@ boxes:
       - {item: ENDER_PEARL, amount: 12, weight: 20}
       - {item: NETHERITE_SCRAP, amount: 1, weight: 5}
   epicka:
+    name: Skarbiec Zarządu
+    jackpot-percent: 1.5
     payment: levels
     cost: 25
     rolls: 3
@@ -31,6 +37,8 @@ boxes:
       - {item: NETHERITE_SCRAP, amount: 2, weight: 12}
       - {item: ENCHANTED_GOLDEN_APPLE, amount: 1, weight: 3}
   legendarna:
+    name: Relikwiarz Króla Krzywego
+    jackpot-percent: 5
     payment: levels
     cost: 50
     rolls: 4
@@ -41,3 +49,10 @@ boxes:
       - {item: NETHERITE_SCRAP, amount: 3, weight: 20}
       - {item: NETHERITE_INGOT, amount: 1, weight: 6}
       - {item: ENCHANTED_GOLDEN_APPLE, amount: 1, weight: 3}
+
+# Jednorazowe nagrody dla osiągnięć zdobytych po instalacji.
+awans:
+  "minecraft:story/mine_diamond": podstawowa
+  "minecraft:nether/obtain_ancient_debris": lepsza
+  "minecraft:end/kill_dragon": epicka
+  "minecraft:nether/all_effects": legendarna

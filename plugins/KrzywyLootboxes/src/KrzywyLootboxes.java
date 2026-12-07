@@ -30,9 +30,11 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
 
     @Override public void onEnable() {
         saveDefaultConfig();
+        getConfig().options().copyDefaults(true);
         token = new NamespacedKey(this, "box");
         try {
             loadBoxes();
+            saveConfig();
             getServer().getPluginManager().registerEvents(this, this);
         } catch (IllegalArgumentException ex) {
             getLogger().severe(ex.getMessage());
@@ -75,7 +77,7 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
 
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 0) {
-            boxes.forEach((id, box) -> sender.sendMessage(id + " — " + box.price()));
+            boxes.forEach((id, box) -> sender.sendMessage(name(id) + " [" + id + "] — " + box.price()));
             sender.sendMessage("/lootbox otworz <typ>");
             if (sender.hasPermission("krzywylootboxes.give")) sender.sendMessage("/lootbox daj <gracz> <typ> [ilość]");
             return true;
@@ -88,7 +90,7 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
                 Player player = Bukkit.getPlayerExact(args[1]);
                 if (player == null) throw new IllegalArgumentException("Gracz musi być online.");
                 String id = args[2].toLowerCase(Locale.ROOT);
-                if (box(id).payment != Payment.TOKEN) throw new IllegalArgumentException("Ten typ kupuje się przez /lootbox otworz.");
+                box(id);
                 int amount = args.length == 4 ? Integer.parseInt(args[3]) : 1;
                 deliver(player, token(id, integer(amount, 1, 64)));
                 sender.sendMessage("Wydano skrzynkę " + id + " ×" + amount + " dla " + player.getName() + ".");
@@ -110,19 +112,72 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
     private ItemStack token(String id, int amount) {
         var item = new ItemStack(Material.CHEST, amount);
         var meta = item.getItemMeta();
-        meta.displayName(Component.text("Lootbox — " + id));
-        meta.lore(List.of(Component.text("/lootbox otworz " + id)));
+        meta.displayName(Component.text(name(id)));
+        meta.setItemModel(new NamespacedKey(this, id));
+        String price = box(id).payment == Payment.TOKEN ? "Bez opłaty" : box(id).price();
+        meta.lore(List.of(Component.text("Postaw, żeby otworzyć"), Component.text(price)));
         meta.getPersistentDataContainer().set(token, PersistentDataType.STRING, id);
         item.setItemMeta(meta);
         return item;
     }
 
-    @org.bukkit.event.EventHandler
-    public void onPlace(org.bukkit.event.block.BlockPlaceEvent event) {
-        if (hasToken(event.getItemInHand(), null)) {
+    @org.bukkit.event.EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST, ignoreCancelled = true)
+    public void checkPlacement(org.bukkit.event.block.BlockPlaceEvent event) {
+        if (!hasToken(event.getItemInHand(), null)) return;
+        try {
+            Box box = box(tokenId(event.getItemInHand()));
+            pay(event.getPlayer(), box, false);
+        } catch (IllegalArgumentException ex) {
             event.setCancelled(true);
-            event.getPlayer().sendMessage("Otwórz skrzynkę przez /lootbox otworz <typ>.");
+            event.getPlayer().sendMessage(ex.getMessage());
         }
+    }
+
+    @org.bukkit.event.EventHandler(priority = org.bukkit.event.EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPlace(org.bukkit.event.block.BlockPlaceEvent event) {
+        if (!hasToken(event.getItemInHand(), null)) return;
+        String id = tokenId(event.getItemInHand());
+        Box box = box(id);
+        var block = event.getBlockPlaced();
+        Player player = event.getPlayer();
+        Bukkit.getScheduler().runTask(this, () -> {
+            if (block.getType() != Material.CHEST) return;
+            event.getBlockReplacedState().update(true, true);
+            if (!player.isOnline()) {
+                player.getWorld().dropItem(block.getLocation().add(.5, .5, .5), token(id, 1),
+                    drop -> drop.setOwner(player.getUniqueId()));
+                return;
+            }
+            try {
+                pay(player, box, true);
+            } catch (IllegalArgumentException ex) {
+                deliver(player, token(id, 1));
+                player.sendMessage(ex.getMessage());
+                return;
+            }
+            reward(player, id, box);
+        });
+    }
+
+    @org.bukkit.event.EventHandler
+    public void onAdvancement(org.bukkit.event.player.PlayerAdvancementDoneEvent event) {
+        String id = getConfig().getString("awans." + event.getAdvancement().getKey());
+        if (id == null || !boxes.containsKey(id)) return;
+        String advancement = event.getAdvancement().getKey().toString();
+        var key = new NamespacedKey(this, "award/" + advancement.replace(':', '/'));
+        Player player = event.getPlayer();
+        if (player.getPersistentDataContainer().has(key, PersistentDataType.BYTE)) return;
+        player.getPersistentDataContainer().set(key, PersistentDataType.BYTE, (byte) 1);
+        deliver(player, token(id, 1));
+        player.sendMessage("Za osiągnięcie otrzymujesz: " + name(id));
+    }
+
+    private String tokenId(ItemStack item) {
+        return item.getItemMeta().getPersistentDataContainer().get(token, PersistentDataType.STRING);
+    }
+
+    private String name(String id) {
+        return getConfig().getString("boxes." + id + ".name", id);
     }
 
     private boolean hasToken(ItemStack item, String id) {
@@ -133,16 +188,29 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
 
     private void open(Player player, String id) {
         Box box = box(id);
+        // Preserve the command for existing players. The place path consumes the physical box.
+        pay(player, box, false);
+        consume(player, box, id, true);
+        pay(player, box, true);
+        reward(player, id, box);
+    }
+
+    private void pay(Player player, Box box, boolean apply) {
         if (box.payment == Payment.LEVELS) {
             if (player.getLevel() < box.cost) throw new IllegalArgumentException("Potrzebujesz " + box.price() + ".");
-            player.giveExpLevels(-box.cost);
-        } else if (box.payment == Payment.ITEM || box.payment == Payment.TOKEN) {
+            if (apply) player.giveExpLevels(-box.cost);
+        } else if (box.payment == Payment.ITEM) {
+            consume(player, box, null, apply);
+        }
+    }
+
+    private void consume(Player player, Box box, String id, boolean apply) {
             var inventory = player.getInventory();
             ItemStack[] slots = inventory.getStorageContents();
-            int remaining = box.cost;
+            int remaining = id == null ? box.cost : 1;
             for (int i = 0; i < slots.length && remaining > 0; i++) {
                 ItemStack slot = slots[i];
-                boolean match = box.payment == Payment.TOKEN ? hasToken(slot, id)
+                boolean match = id != null ? hasToken(slot, id)
                     : slot != null && slot.getType() == box.material && slot.isSimilar(new ItemStack(box.material));
                 if (!match) continue;
                 int take = Math.min(remaining, slot.getAmount());
@@ -153,9 +221,11 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
                     slots[i].setAmount(slot.getAmount() - take);
                 }
             }
-            if (remaining > 0) throw new IllegalArgumentException("Potrzebujesz: " + box.price() + ".");
-            inventory.setStorageContents(slots);
-        }
+            if (remaining > 0) throw new IllegalArgumentException("Potrzebujesz: " + (id == null ? box.price() : "1 skrzynka " + name(id)) + ".");
+            if (apply) inventory.setStorageContents(slots);
+    }
+
+    private void reward(Player player, String id, Box box) {
         var pool = new ArrayList<>(box.rewards);
         var random = ThreadLocalRandom.current();
         var summary = new StringJoiner(", ");
@@ -167,7 +237,18 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
             summary.add(item.getAmount() + " × " + item.getType());
             deliver(player, item);
         }
-        player.sendMessage("🎁 " + id + " — " + summary);
+        double chance = getConfig().getDouble("boxes." + id + ".jackpot-percent");
+        if (chance > 0 && chance <= 100 && random.nextDouble(100) < chance) {
+            var pick = new ItemStack(Material.NETHERITE_PICKAXE);
+            var meta = pick.getItemMeta();
+            meta.displayName(Component.text("Kilof Przegięcia"));
+            pick.setItemMeta(meta);
+            pick.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.EFFICIENCY, 15);
+            pick.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.UNBREAKING, 5);
+            deliver(player, pick);
+            summary.add("JACKPOT: Kilof Przegięcia");
+        }
+        player.sendMessage("🎁 " + name(id) + " — " + summary);
     }
 
     private void deliver(Player player, ItemStack item) {

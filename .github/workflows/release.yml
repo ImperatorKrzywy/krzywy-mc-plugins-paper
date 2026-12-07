@@ -2,7 +2,7 @@ name: Publikuj pluginy
 on:
   push:
     branches: [main]
-    paths: ['jars/**', '.github/workflows/release.yml']
+    paths: ['jars/**', 'resourcepacks/**', '.github/workflows/release.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -20,5 +20,5 @@ jobs:
           done
           tag="plugins-${GITHUB_SHA:0:12}"
           if ! gh release view "$tag" > /dev/null 2>&1; then
-            gh release create "$tag" jars/*.jar --target "$GITHUB_SHA" --title "Pluginy Paper — ${GITHUB_SHA:0:12}" --notes "Gotowe pliki JAR. Instrukcja wdrażania jest w README."
+            gh release create "$tag" jars/*.jar resourcepacks/*.zip --target "$GITHUB_SHA" --title "Pluginy Paper — ${GITHUB_SHA:0:12}" --notes "Gotowe pliki JAR. Instrukcja wdrażania jest w README."
           fi
