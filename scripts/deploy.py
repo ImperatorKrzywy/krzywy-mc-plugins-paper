@@ -2,6 +2,7 @@ import base64
 import hashlib
 import os
 import posixpath
+import re
 import stat
 import sys
 import uuid
@@ -13,18 +14,27 @@ import paramiko
 import yaml
 
 
-def identity(file):
+def descriptor(file):
     with ZipFile(file) as jar:
         for path in ("paper-plugin.yml", "plugin.yml"):
             if path in jar.namelist():
                 if jar.getinfo(path).file_size > 2 * 1024 * 1024:
                     raise ValueError(f"Za duży plik opisu: {path}")
-                meta = yaml.safe_load(jar.read(path))
+                meta = yaml.load(jar.read(path), Loader=yaml.BaseLoader)
                 name = meta["name"]
                 if not isinstance(name, str) or not name.strip():
                     raise ValueError("Brak nazwy pluginu")
-                return name.casefold()
+                return name.casefold(), meta.get("version")
     return None
+
+
+def release_version(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[vV]?[0-9]+(?:\.[0-9]+)*", value.strip()):
+        return None
+    parts = [int(part) for part in value.strip().lstrip("vV").split(".")]
+    while len(parts) > 1 and parts[-1] == 0:
+        parts.pop()
+    return tuple(parts)
 
 
 def digest(file):
@@ -63,16 +73,18 @@ def deploy(sftp, directory, candidates, apply):
                 raise ValueError(f"JAR nie jest zwykłym plikiem: {remote}")
             with sftp.open(remote, "rb") as jar:
                 try:
-                    name = identity(jar)
+                    metadata = descriptor(jar)
                 except (ValueError, KeyError, TypeError, yaml.YAMLError) as exc:
                     raise ValueError(f"{entry.filename}: {exc}") from exc
-            if name:
-                existing.setdefault(name, []).append(remote)
+            if metadata:
+                name, version = metadata
+                existing.setdefault(name, []).append((remote, version))
 
     plan = []
-    for name, local in candidates.items():
+    for name, (local, version) in candidates.items():
         remote = posixpath.join(plugins, local.name)
-        previous = existing.get(name, [])
+        installed_versions = existing.get(name, [])
+        previous = [path for path, _ in installed_versions]
         if local.name in paths and remote not in previous:
             raise ValueError(f"Kolizja nazwy pliku: {remote}")
         if previous == [remote]:
@@ -80,8 +92,18 @@ def deploy(sftp, directory, candidates, apply):
                 if digest(new) == digest(old):
                     print(f"Już wgrany: {local.name}")
                     continue
-        print(f"{'Aktualizacja' if previous else 'Nowy plugin'}: {local.name}")
-        plan.append((local, remote, previous))
+        incoming = release_version(version)
+        for _, installed_version in installed_versions:
+            current = release_version(installed_version)
+            if current is None or incoming is None:
+                print(f"Pominięto {local.name}: nie można bezpiecznie porównać wersji {installed_version!r} → {version!r}.")
+                break
+            if current > incoming:
+                print(f"Pominięto {local.name}: na serwerze jest nowsza wersja {installed_version} (w wydaniu: {version}).")
+                break
+        else:
+            print(f"{'Aktualizacja' if previous else 'Nowy plugin'}: {local.name}")
+            plan.append((local, remote, previous))
     if not apply or not plan:
         return
 
@@ -117,10 +139,12 @@ def deploy(sftp, directory, candidates, apply):
 def main():
     candidates = {}
     for jar in sorted(Path(sys.argv[1]).glob("*.jar")):
-        name = identity(jar)
-        if not name or name in candidates:
+        with jar.open('rb') as file:
+            metadata = descriptor(file)
+        if not metadata or metadata[0] in candidates:
             raise ValueError(f"Brak unikalnej nazwy pluginu: {jar.name}")
-        candidates[name] = jar
+        name, version = metadata
+        candidates[name] = (jar, version)
     if not candidates:
         raise ValueError("Brak plików JAR")
     root = os.environ.get("SFTP_ROOT") or "/"
