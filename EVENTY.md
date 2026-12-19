@@ -75,19 +75,19 @@ Docelowo gracze mają zdobywać walutę za rozgrywki, zwycięstwa i osiągnięci
 ## Następny tryb: Parkour dnia
 
 - Stała pozycja w menu eventów; otwiera aktualną trasę parkour.
-- Polityka rotacji konfigurowalna: zmiana o północy czasu Europe/Warsaw albo po pierwszym ukończeniu, po konfigurowalnym czasie (propozycja na start: 15 minut). W trybie po ukończeniu można ustawić maksymalny czas życia mapy jako zabezpieczenie, gdy nikt jej nie przejdzie.
-- Rotować należy między przygotowanymi, lekkimi trasami/mapami albo zmontowanymi wcześniej segmentami. Nie generować dużego świata losowo w trakcie gry; na serwerze aktywna ma być tylko potrzebna trasa.
+- Parkour zmienia się o północy czasu Europe/Warsaw wyłącznie wtedy, gdy co najmniej jedna osoba ukończyła aktualną trasę. Jeśli nikt jej nie przejdzie, następnego dnia pozostaje ta sama.
+- Pierwsza mapa nie jest gotowa. Plugin tworzy mały, płaski świat i lekką trasę z platform; nie generuje rozległego terenu. W przyszłości można podmienić trasę na mapę lub schemat WorldEdit.
 - Warunek mety powinien obsługiwać punkty kontrolne w kolejności, aby nie dało się odebrać nagrody przez samo wejście na metę.
 - Każdy gracz może dostać jedną losową nagrodę za ukończenie danego obiegu trasy. Wagi nagród i lista są konfigurowalne.
 - Pula może zawierać zwykłe itemy, monety KrzywyCoins, skrzynki KrzywyLootboxes i przedmioty KrzywyItems (np. kremówkę, wodę święconą lub napój Florydy). Wydanie musi być idempotentne i działać na koncie głównym po zakończeniu biegu.
-- Po rozpoczęciu rotacji gracze będą mieli czas na dokończenie; po przełączeniu stara trasa zamyka wejścia, gracze wracają do lobby, a nowa staje się aktywna.
+- Przy zmianie dnia aktywni gracze są bezpiecznie wyprowadzani, a stara trasa jest usuwana dopiero przy tworzeniu nowej.
 
-Mapy parkour na razie nie ma. Pierwszą lekką trasę przygotowujemy we własnym zakresie jako małą, stałą konstrukcję w dedykowanym świecie; później można ją zastępować mapami/schematami WorldEdit.
+Pierwsza trasa jest budowana automatycznie jako mała konstrukcja w dedykowanym świecie. Nie trzeba przygotowywać mapy, żeby zacząć.
 
 ## Monety za aktywny czas gry
 
 - KrzywyCoins nalicza osobno łączny aktywny czas gracza oraz aktywny czas bieżącego dnia w strefie Europe/Warsaw.
-- Naliczanie pauzuje po 5 minutach bez ruchu lub interakcji. Gracz może sprawdzić statystyki przez `/monety czas`.
-- Nagrody są wypłacane na progach wykładniczych. Domyślne progi dzienne: 30 min → 5 monet, 1 h → 10, 2 h → 20, 4 h → 40, 8 h → 80. Po 8 h dzienne progi są wyczerpane do następnego dnia.
-- Nagrody za łączny aktywny czas zaczynają się po 1 h i kolejne progi podwajają się. Czas zaczyna być liczony od instalacji KrzywyCoins; wcześniejszy AFK-owy czas online nie jest dopisywany.
+- Aktywny czas jest liczony co sekundę; po 10 minutach bez ruchu lub interakcji naliczanie pauzuje. Gracz może sprawdzić statystyki przez `/monety czas`.
+- Nagrody są wypłacane na progach wykładniczych. Domyślne progi dzienne: 30 min → 8 monet, 1 h → 16, 2 h → 32, 4 h → 64, 8 h → 128. Po 8 h dzienne progi są wyczerpane do następnego dnia.
+- Nagrody za łączny aktywny czas zaczynają się po 1 h: 15, 30, 60 monet itd. Kolejne progi podwajają czas i wypłatę. Czas zaczyna być liczony od instalacji KrzywyCoins; wcześniejszy AFK-owy czas online nie jest dopisywany.
 - Wszystkie wartości, mnożniki i limity etapów są konfigurowalne. Identyfikatory wypłat zabezpieczają przed podwójnym przyznaniem po restarcie.
