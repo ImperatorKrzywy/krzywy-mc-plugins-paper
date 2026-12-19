@@ -9,6 +9,8 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.*;
 import org.bukkit.command.CommandSender;
+import org.bukkit.block.Block;
+import org.bukkit.block.Sign;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
@@ -75,6 +77,7 @@ final class PvpArena implements Listener {
     private int firstWinCoins;
     private int tenWinsCoins;
     private Location portalBlock;
+    private boolean portalAxisX = true;
     private final Map<UUID, Long> portalCooldown = new HashMap<>();
     private boolean ready;
 
@@ -91,6 +94,7 @@ final class PvpArena implements Listener {
         loadWins();
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
         plugin.getServer().getScheduler().runTaskTimer(plugin, this::tickQueues, 20L, 20L);
+        plugin.getServer().getScheduler().runTaskTimer(plugin, this::tickPortal, 20L, 10L);
     }
 
     void disable() {
@@ -147,11 +151,7 @@ final class PvpArena implements Listener {
                 catch (RuntimeException ex) { plugin.getLogger().warning("Nie udało się załadować świata PvP: " + ex.getMessage()); }
             }
         }
-        portalBlock = null;
-        String portalWorld = cfg.getString("pvp.entry-portal.world", "");
-        World portalTargetWorld = portalWorld.isBlank() ? null : Bukkit.getWorld(portalWorld);
-        if (portalTargetWorld != null) portalBlock = new Location(portalTargetWorld,
-            cfg.getInt("pvp.entry-portal.x"), cfg.getInt("pvp.entry-portal.y"), cfg.getInt("pvp.entry-portal.z"));
+        configureEntryPortal();
         spawns = new ArrayList<>();
         for (Map<?, ?> spawn : cfg.getMapList("pvp.arena.spawns")) {
             double x = number(spawn.get("x"), Double.NaN);
@@ -178,6 +178,173 @@ final class PvpArena implements Listener {
         ready = arenaWorld != null && spawns.size() >= 2;
         if (arenaWorld != null) arenaWorld.setPVP(true);
         if (!ready) plugin.getLogger().warning("Arena PvP nieaktywna: ustaw pvp.arena.world i co najmniej dwa spawny w konfiguracji. Tryb drużyn wymaga czterech spawnów.");
+    }
+
+    private void configureEntryPortal() {
+        var cfg = plugin.getConfig();
+        portalBlock = null;
+        portalAxisX = cfg.getBoolean("pvp.entry-portal.axis-x", true);
+        String worldName = cfg.getString("pvp.entry-portal.world", "").trim();
+        boolean autoBuild = cfg.getBoolean("pvp.entry-portal.auto-build", true);
+        boolean generated = cfg.getBoolean("pvp.entry-portal.generated", false);
+
+        if (!worldName.isBlank()) {
+            World world = Bukkit.getWorld(worldName);
+            if (world == null) {
+                plugin.getLogger().warning("Nie znaleziono świata portalu eventów: " + worldName + ".");
+                return;
+            }
+            portalBlock = new Location(world, cfg.getInt("pvp.entry-portal.x"),
+                cfg.getInt("pvp.entry-portal.y"), cfg.getInt("pvp.entry-portal.z"));
+            if (generated) {
+                if (!hasPortalFrame(portalBlock, portalAxisX))
+                    plugin.getLogger().warning("Portal eventów przy spawnie jest uszkodzony lub usunięty. Komenda /event nadal działa.");
+                return;
+            }
+            if (autoBuild && canBuildPortal(portalBlock, portalAxisX)) {
+                buildPortal(portalBlock, portalAxisX);
+                cfg.set("pvp.entry-portal.generated", true);
+                plugin.saveConfig();
+                plugin.getLogger().info("Zbudowano portal eventów w świecie " + world.getName() + ".");
+            } else if (autoBuild) {
+                plugin.getLogger().warning("Nie zbudowano portalu eventów w skonfigurowanym miejscu, bo teren nie jest pusty i bezpieczny.");
+            }
+            return;
+        }
+
+        if (!autoBuild) return;
+        World world = findMainWorld();
+        if (world == null) {
+            plugin.getLogger().warning("Nie można zbudować portalu eventów: nie znaleziono głównego świata.");
+            return;
+        }
+        Location site = findPortalSite(world, world.getSpawnLocation());
+        if (site == null) {
+            plugin.getLogger().warning("Nie znaleziono pustego, równego miejsca na portal eventów w pobliżu spawnu. Gracze nadal mogą użyć /event.");
+            return;
+        }
+
+        buildPortal(site, portalAxisX);
+        portalBlock = site;
+        cfg.set("pvp.entry-portal.world", world.getName());
+        cfg.set("pvp.entry-portal.x", site.getBlockX());
+        cfg.set("pvp.entry-portal.y", site.getBlockY());
+        cfg.set("pvp.entry-portal.z", site.getBlockZ());
+        cfg.set("pvp.entry-portal.axis-x", portalAxisX);
+        cfg.set("pvp.entry-portal.generated", true);
+        plugin.saveConfig();
+        plugin.getLogger().info("Zbudowano portal eventów przy spawnie w świecie " + world.getName()
+            + " (" + site.getBlockX() + ", " + site.getBlockY() + ", " + site.getBlockZ() + ").");
+    }
+
+    private World findMainWorld() {
+        String arenaName = plugin.getConfig().getString("pvp.arena.world", "arena_pvp");
+        String parkourName = plugin.getConfig().getString("parkour.world", "krzywy_parkour");
+        for (World world : Bukkit.getWorlds()) {
+            if (world.getName().equalsIgnoreCase(arenaName) || world.getName().equalsIgnoreCase(parkourName)) continue;
+            return world;
+        }
+        return Bukkit.getWorlds().isEmpty() ? null : Bukkit.getWorlds().get(0);
+    }
+
+    private Location findPortalSite(World world, Location spawn) {
+        int[][] directions = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}, {1, -1}, {-1, -1}, {1, 1}, {-1, 1}};
+        for (int radius = 6; radius <= 30; radius += 2) {
+            for (int[] direction : directions) {
+                int x = spawn.getBlockX() + direction[0] * radius;
+                int z = spawn.getBlockZ() + direction[1] * radius;
+                int groundY = world.getHighestBlockYAt(x, z);
+                Location entry = new Location(world, x, groundY + 1, z);
+                boolean facesAlongX = direction[0] == 0;
+                for (boolean axisX : new boolean[]{facesAlongX, !facesAlongX}) {
+                    if (canBuildPortal(entry, axisX)) {
+                        portalAxisX = axisX;
+                        return entry;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private boolean canBuildPortal(Location entry, boolean axisX) {
+        World world = entry.getWorld();
+        if (world == null) return false;
+        int groundY = entry.getBlockY() - 1;
+        for (int along = -2; along <= 2; along++) {
+            int x = entry.getBlockX() + (axisX ? along : 0);
+            int z = entry.getBlockZ() + (axisX ? 0 : along);
+            Block ground = world.getBlockAt(x, groundY, z);
+            if (!ground.getType().isSolid() || ground.isLiquid() || world.getHighestBlockYAt(x, z) != groundY) return false;
+            for (int height = 0; height <= 4; height++) {
+                Block block = world.getBlockAt(x, entry.getBlockY() + height, z);
+                if (!block.isPassable() || block.isLiquid()) return false;
+            }
+        }
+        return true;
+    }
+
+    private void buildPortal(Location entry, boolean axisX) {
+        for (int side : new int[]{-2, 2}) {
+            setPortalFrameBlock(entry, axisX, side, 0, Material.CRYING_OBSIDIAN);
+            setPortalFrameBlock(entry, axisX, side, 1, Material.AMETHYST_BLOCK);
+            setPortalFrameBlock(entry, axisX, side, 2, Material.CRYING_OBSIDIAN);
+        }
+        for (int along = -2; along <= 2; along++) {
+            Material top = Math.abs(along) == 2 ? Material.CRYING_OBSIDIAN
+                : along == 0 ? Material.SEA_LANTERN : Material.AMETHYST_BLOCK;
+            setPortalFrameBlock(entry, axisX, along, 3, top);
+        }
+
+        Block signBlock = entry.getWorld().getBlockAt(entry.getBlockX(), entry.getBlockY() + 4, entry.getBlockZ());
+        signBlock.setType(Material.OAK_SIGN, false);
+        if (signBlock.getState() instanceof Sign sign) {
+            sign.setLine(0, "§5§lEVENTY");
+            sign.setLine(1, "§dPvP / parkour");
+            sign.setLine(2, "§7Wejdź w bramę");
+            sign.setLine(3, "§8/event");
+            sign.update(true, false);
+        }
+    }
+
+    private void setPortalFrameBlock(Location entry, boolean axisX, int along, int height, Material material) {
+        int x = entry.getBlockX() + (axisX ? along : 0);
+        int z = entry.getBlockZ() + (axisX ? 0 : along);
+        entry.getWorld().getBlockAt(x, entry.getBlockY() + height, z).setType(material, false);
+    }
+
+    private boolean hasPortalFrame(Location entry, boolean axisX) {
+        for (int side : new int[]{-2, 2}) {
+            if (entry.getWorld().getBlockAt(entry.getBlockX() + (axisX ? side : 0), entry.getBlockY(),
+                entry.getBlockZ() + (axisX ? 0 : side)).getType() != Material.CRYING_OBSIDIAN) return false;
+            if (entry.getWorld().getBlockAt(entry.getBlockX() + (axisX ? side : 0), entry.getBlockY() + 1,
+                entry.getBlockZ() + (axisX ? 0 : side)).getType() != Material.AMETHYST_BLOCK) return false;
+            if (entry.getWorld().getBlockAt(entry.getBlockX() + (axisX ? side : 0), entry.getBlockY() + 2,
+                entry.getBlockZ() + (axisX ? 0 : side)).getType() != Material.CRYING_OBSIDIAN) return false;
+        }
+        for (int along = -2; along <= 2; along++) {
+            Material expected = Math.abs(along) == 2 ? Material.CRYING_OBSIDIAN
+                : along == 0 ? Material.SEA_LANTERN : Material.AMETHYST_BLOCK;
+            int x = entry.getBlockX() + (axisX ? along : 0);
+            int z = entry.getBlockZ() + (axisX ? 0 : along);
+            if (entry.getWorld().getBlockAt(x, entry.getBlockY() + 3, z).getType() != expected) return false;
+        }
+        return true;
+    }
+
+    private void tickPortal() {
+        if (portalBlock == null) return;
+        World world = portalBlock.getWorld();
+        if (world == null || !world.isChunkLoaded(portalBlock.getBlockX() >> 4, portalBlock.getBlockZ() >> 4)) return;
+        boolean nearbyPlayer = world.getPlayers().stream()
+            .anyMatch(player -> player.getLocation().distanceSquared(portalBlock) <= 48 * 48);
+        if (!nearbyPlayer) return;
+
+        double spreadX = portalAxisX ? 0.75 : 0.08;
+        double spreadZ = portalAxisX ? 0.08 : 0.75;
+        Location center = portalBlock.clone().add(0.5, 1.35, 0.5);
+        world.spawnParticle(Particle.PORTAL, center, 14, spreadX, 0.9, spreadZ, 0.02);
+        world.spawnParticle(Particle.END_ROD, center, 2, spreadX * 0.3, 0.75, spreadZ * 0.3, 0.0);
     }
 
     private double number(Object raw, double fallback) {
@@ -484,11 +651,7 @@ final class PvpArena implements Listener {
     @EventHandler public void onMove(PlayerMoveEvent event) {
         if (event.getTo() == null) return;
         Player player = event.getPlayer();
-        if (!playerMatch.containsKey(player.getUniqueId()) && portalBlock != null
-            && event.getTo().getWorld() == portalBlock.getWorld()
-            && event.getTo().getBlockX() == portalBlock.getBlockX()
-            && event.getTo().getBlockY() == portalBlock.getBlockY()
-            && event.getTo().getBlockZ() == portalBlock.getBlockZ()
+        if (!playerMatch.containsKey(player.getUniqueId()) && isInsidePortal(event.getTo())
             && (System.currentTimeMillis() - portalCooldown.getOrDefault(player.getUniqueId(), 0L)) > 2000) {
             portalCooldown.put(player.getUniqueId(), System.currentTimeMillis());
             plugin.openEventMenu(player);
@@ -498,6 +661,18 @@ final class PvpArena implements Listener {
             event.setCancelled(true);
             event.getPlayer().sendMessage("Podczas walki nie można opuszczać areny.");
         }
+    }
+
+    private boolean isInsidePortal(Location location) {
+        if (portalBlock == null || location.getWorld() != portalBlock.getWorld()) return false;
+        int along = portalAxisX
+            ? location.getBlockX() - portalBlock.getBlockX()
+            : location.getBlockZ() - portalBlock.getBlockZ();
+        int depth = portalAxisX
+            ? location.getBlockZ() - portalBlock.getBlockZ()
+            : location.getBlockX() - portalBlock.getBlockX();
+        int height = location.getBlockY() - portalBlock.getBlockY();
+        return Math.abs(along) <= 1 && depth == 0 && height >= 0 && height <= 2;
     }
 
     private void saveSnapshots() {

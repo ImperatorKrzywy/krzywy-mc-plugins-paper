@@ -50,11 +50,16 @@ presets:
 # Arena PvP. Skopiuj/importuj mapę jako świat i wpisz jej nazwę oraz co najmniej dwa spawny.
 pvp:
   entry-portal:
-    # Wpisz świat i blok w portalu. Pusta nazwa wyłącza wejście przez portal.
+    # Plugin sam zbuduje wyróżniającą bramę przy spawnie w najbliższym bezpiecznym miejscu.
+    # Gdy world jest puste, lokalizacja zostanie zapisana automatycznie. /event działa zawsze.
+    auto-build: true
     world: ''
     x: 0
     y: 0
     z: 0
+    # Te pola są uzupełniane przez plugin dla automatycznie zbudowanej bramy.
+    axis-x: true
+    generated: false
   arena:
     world: arena_pvp
     spawns: []
