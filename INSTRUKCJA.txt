@@ -24,7 +24,7 @@ Po zmianach w config.yml nowy start eventu odczyta konfigurację ponownie.
 PARKOUR DNIA
 Trasa powstaje automatycznie w osobnym, płaskim świecie — nie trzeba przygotowywać mapy.
 Co najmniej jeden ukończony bieg powoduje zmianę trasy o północy czasu Europe/Warsaw. Jeśli nikt jej nie przejdzie, trasa zostaje.
-Nagrody losuje się z plugins/KrzywyEvents/config.yml; domyślnie są tam monety, złote jabłko, kremówka KrzywyItems i podstawowy lootbox.
+Nagrody losuje się z plugins/KrzywyEvents/config.yml; domyślnie są tam monety, złote jabłko, podstawowy lootbox i wszystkie przedmioty KrzywyItems: holy_water, holy_water_random, kremowka oraz grzegorz_florida.
 
 MONETY
 /monety — pokaż własne saldo.
