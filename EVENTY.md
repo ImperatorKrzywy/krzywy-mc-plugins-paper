@@ -67,3 +67,7 @@ Pierwszym grywalnym typem ma być arena PvP. Będzie działać na osobnej mapie,
 ## Zastany zestaw serwera
 
 Na podstawie repozytorium i zrzutu folderu pluginów: Paper 26.3; WorldEdit, GriefPrevention, LuckPerms, Vault, Geyser/Floodgate, EssentialsX oraz własne KrzywyEvents, KrzywyItems, KrzywyLootboxes i KrzywyScoreboard. Nie widać Multiverse, więc osobne światy należy ładować wewnętrznie albo dopiero zdecydować o dodaniu managera światów.
+
+## Waluta i nagrody za aktywność
+
+Docelowo gracze mają zdobywać walutę za rozgrywki, zwycięstwa i osiągnięcia eventowe. Na serwerze widać EssentialsX oraz Vault, więc przed tworzeniem osobnego portfela sprawdzimy, czy działa już ekonomia EssentialsX. Jeśli ma być osobne saldo eventowe, należy dodać mały plugin KrzywyCoins z trwałym saldem i komendą/GUI, a KrzywyEvents będzie naliczał nagrody przez API. Wybór między wspólnym saldem EssentialsX a osobnymi monetami eventowymi jest otwarty.
