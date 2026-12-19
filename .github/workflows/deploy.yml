@@ -8,7 +8,7 @@ on:
       plugin:
         description: Plugin do wgrania
         type: choice
-        options: [eventy-monety, wszystkie, KrzywyEvents, KrzywyLootboxes, KrzywyItems, KrzywyScoreboard, KrzywyCoins]
+        options: [eventy-monety-panel, eventy-monety, wszystkie, KrzywyEvents, KrzywyLootboxes, KrzywyItems, KrzywyScoreboard, KrzywyCoins]
         default: wszystkie
       apply:
         description: Serwer jest zatrzymany. Wgraj pliki (odznaczone = podgląd)
@@ -49,6 +49,8 @@ jobs:
             gh release download --dir download --pattern 'Krzywy*.jar' -- "$tag"
           elif [[ "$PLUGIN" == eventy-monety ]]; then
             gh release download --dir download --pattern 'KrzywyEvents-*.jar' --pattern 'KrzywyCoins-*.jar' -- "$tag"
+          elif [[ "$PLUGIN" == eventy-monety-panel ]]; then
+            gh release download --dir download --pattern 'KrzywyEvents-*.jar' --pattern 'KrzywyCoins-*.jar' --pattern 'KrzywyScoreboard-*.jar' -- "$tag"
           else
             gh release download --dir download --pattern "$PLUGIN-*.jar" -- "$tag"
           fi

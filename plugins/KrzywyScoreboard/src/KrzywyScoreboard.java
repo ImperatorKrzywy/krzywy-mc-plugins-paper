@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.lang.reflect.Method;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -22,6 +23,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scoreboard.Criteria;
@@ -32,7 +34,7 @@ import org.bukkit.scoreboard.Scoreboard;
 
 public final class KrzywyScoreboard extends JavaPlugin implements Listener {
     private static final String[] LABELS = {
-        "Czas gry", "Śmierci", "Zabite moby", "Zabici gracze", "Online"
+        "Czas gry", "Śmierci", "Zabite moby", "Zabici gracze", "Online", "Monety"
     };
     private static final int ROW_COUNT = LABELS.length + 5;
     private final Map<UUID, RankingCategory> selectedRankings = new HashMap<>();
@@ -43,10 +45,13 @@ public final class KrzywyScoreboard extends JavaPlugin implements Listener {
     private final Map<UUID, ProfileView> profiles = new HashMap<>();
     private final Set<String> hidden = new HashSet<>();
     private final Set<CommandSender> rankingRequests = new HashSet<>();
+    private Plugin coinsPlugin;
+    private Method coinsBalanceMethod;
 
     @Override
     public void onEnable() {
         hidden.addAll(getConfig().getStringList("hidden"));
+        connectCoinsApi();
         Bukkit.getPluginManager().registerEvents(this, this);
         Bukkit.getScheduler().runTaskTimer(this, () -> {
             for (Player player : Bukkit.getOnlinePlayers()) {
@@ -102,7 +107,7 @@ public final class KrzywyScoreboard extends JavaPlugin implements Listener {
         objective.numberFormat(NumberFormat.blank());
         objective.setDisplaySlot(DisplaySlot.SIDEBAR);
         for (int i = 0; i < ROW_COUNT; i++) {
-            String entry = "§" + i;
+            String entry = "§" + Integer.toHexString(i);
             Team row = board.registerNewTeam("krzywy_row_" + i);
             row.addEntry(entry);
             objective.getScore(entry).setScore(ROW_COUNT - i);
@@ -136,7 +141,8 @@ public final class KrzywyScoreboard extends JavaPlugin implements Listener {
         }
         String[] values = {
             stats[0], stats[1], stats[2], stats[3],
-            Bukkit.getOnlinePlayers().size() + "/" + Bukkit.getMaxPlayers()
+            Bukkit.getOnlinePlayers().size() + "/" + Bukkit.getMaxPlayers(),
+            coinBalance(profile == null ? player.getUniqueId() : profile.id)
         };
         for (int i = 0; i < LABELS.length; i++) {
             setRow(objective, i, Component.text(LABELS[i] + "  ", NamedTextColor.GRAY)
@@ -158,6 +164,33 @@ public final class KrzywyScoreboard extends JavaPlugin implements Listener {
             }
             setRow(objective, first + i, line);
         }
+    }
+
+    private void connectCoinsApi() {
+        Plugin candidate = Bukkit.getPluginManager().getPlugin("KrzywyCoins");
+        if (candidate == null || !candidate.isEnabled()) return;
+        try {
+            coinsBalanceMethod = candidate.getClass().getMethod("getBalance", UUID.class);
+            coinsPlugin = candidate;
+        } catch (ReflectiveOperationException ex) {
+            getLogger().warning("KrzywyCoins nie udostępnia API salda; pole Monety pozostanie puste.");
+        }
+    }
+
+    private String coinBalance(UUID player) {
+        if (coinsPlugin == null || coinsBalanceMethod == null || !coinsPlugin.isEnabled()) return "—";
+        try {
+            Object value = coinsBalanceMethod.invoke(coinsPlugin, player);
+            if (value instanceof Number amount) {
+                return java.text.NumberFormat.getIntegerInstance(java.util.Locale.forLanguageTag("pl-PL"))
+                    .format(amount.longValue());
+            }
+        } catch (ReflectiveOperationException ex) {
+            coinsPlugin = null;
+            coinsBalanceMethod = null;
+            getLogger().warning("Nie udało się odczytać salda KrzywyCoins: " + ex.getMessage());
+        }
+        return "—";
     }
 
     private static void setRow(Objective objective, int index, Component line) {
