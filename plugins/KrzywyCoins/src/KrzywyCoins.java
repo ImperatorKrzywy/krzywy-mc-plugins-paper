@@ -314,6 +314,12 @@ public final class KrzywyCoins extends JavaPlugin implements Listener {
             && (amount % 100 < 12 || amount % 100 > 14) ? " monety" : " monet");
     }
 
+    private String formatTime(long seconds) {
+        long hours = seconds / 3600;
+        long minutes = (seconds % 3600) / 60;
+        return hours > 0 ? hours + " h " + minutes + " min" : minutes + " min";
+    }
+
     private void loadData() {
         if (!dataFile.exists()) return;
         YamlConfiguration data = YamlConfiguration.loadConfiguration(dataFile);
