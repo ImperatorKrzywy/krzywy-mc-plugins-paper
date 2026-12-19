@@ -170,8 +170,8 @@ final class PvpArena implements Listener {
         participationCoins = Math.max(0, cfg.getInt("pvp.reward-coins-participation", 5));
         firstWinCoins = Math.max(0, cfg.getInt("pvp.reward-coins-first-win", 50));
         tenWinsCoins = Math.max(0, cfg.getInt("pvp.reward-coins-10-wins", 100));
-        ready = arenaWorld != null && !spawns.isEmpty();
-        if (!ready) plugin.getLogger().warning("Arena PvP nieaktywna: ustaw pvp.arena.world i co najmniej dwa spawny w konfiguracji.");
+        ready = arenaWorld != null && spawns.size() >= 2;
+        if (!ready) plugin.getLogger().warning("Arena PvP nieaktywna: ustaw pvp.arena.world i co najmniej dwa spawny w konfiguracji. Tryb drużyn wymaga czterech spawnów.");
     }
 
     private double number(Object raw, double fallback) {
@@ -267,7 +267,14 @@ final class PvpArena implements Listener {
         if (!active.isEmpty() || queue.size() < mode.minimum) return;
         Match match = new Match(mode);
         List<UUID> selected = new ArrayList<>(queue);
-        if (mode == Mode.DUEL && selected.size() > 2) selected = new ArrayList<>(selected.subList(0, 2));
+        int capacity = Math.min(selected.size(), spawns.size());
+        if (mode == Mode.DUEL) capacity = Math.min(capacity, 2);
+        if (mode == Mode.TEAMS) {
+            capacity -= capacity % 2;
+            if (capacity < 4) return;
+        }
+        if (capacity < mode.minimum) return;
+        selected = new ArrayList<>(selected.subList(0, capacity));
         int index = 0;
         for (UUID id : selected) {
             Player player = Bukkit.getPlayer(id);
