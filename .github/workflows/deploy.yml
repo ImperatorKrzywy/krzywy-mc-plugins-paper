@@ -8,7 +8,7 @@ on:
       plugin:
         description: Plugin do wgrania
         type: choice
-        options: [wszystkie, KrzywyEvents, KrzywyLootboxes, KrzywyItems, KrzywyScoreboard]
+        options: [wszystkie, KrzywyEvents, KrzywyLootboxes, KrzywyItems, KrzywyScoreboard, KrzywyCoins]
         default: wszystkie
       apply:
         description: Serwer jest zatrzymany. Wgraj pliki (odznaczone = podgląd)
