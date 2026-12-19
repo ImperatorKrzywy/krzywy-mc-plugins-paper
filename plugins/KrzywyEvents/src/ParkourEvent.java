@@ -18,9 +18,11 @@ import org.bukkit.event.*;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -35,6 +37,12 @@ final class ParkourEvent implements Listener {
         Location location;
         double health;
         int food;
+        float exp;
+        int level;
+        int totalExp;
+        float saturation;
+        boolean allowFlight;
+        boolean flying;
     }
 
     private final KrzywyEvents plugin;
@@ -87,6 +95,8 @@ final class ParkourEvent implements Listener {
         world.setTime(6000);
         world.setStorm(false);
         world.setThundering(false);
+        world.setGameRule(GameRule.DO_MOB_SPAWNING, false);
+        world.setGameRule(GameRule.DO_WEATHER_CYCLE, false);
         loadState();
         loadSnapshots();
         steps = makeCourse(seed);
@@ -109,6 +119,23 @@ final class ParkourEvent implements Listener {
 
     boolean isEnabled() { return enabled; }
 
+    boolean handleCommand(CommandSender sender, String[] args) {
+        if (args.length == 1 && args[0].equalsIgnoreCase("parkour")) {
+            if (!(sender instanceof Player player)) {
+                sender.sendMessage("Parkour dnia jest dostępny dla graczy w grze.");
+                return true;
+            }
+            enter(player);
+            return true;
+        }
+        if (args.length == 1 && args[0].equalsIgnoreCase("opusc")
+            && sender instanceof Player player && players.contains(player.getUniqueId())) {
+            leave(player);
+            return true;
+        }
+        return false;
+    }
+
     boolean enter(Player player) {
         if (!enabled) {
             player.sendMessage("Parkour dnia nie jest jeszcze dostępny.");
@@ -119,7 +146,7 @@ final class ParkourEvent implements Listener {
             player.sendMessage("Już jesteś na trasie. Użyj /event opusc, żeby wyjść.");
             return true;
         }
-        if (plugin.pvpArena != null && plugin.pvpArena.isBusy(id)) {
+        if (plugin.isPvpBusy(id)) {
             player.sendMessage("Najpierw opuść kolejkę albo arenę PvP.");
             return false;
         }
@@ -133,6 +160,14 @@ final class ParkourEvent implements Listener {
         player.getInventory().setArmorContents(null);
         player.getInventory().setItemInOffHand(null);
         player.setGameMode(GameMode.ADVENTURE);
+        player.setAllowFlight(false);
+        player.setFlying(false);
+        player.setExp(0);
+        player.setLevel(0);
+        player.setTotalExperience(0);
+        player.setHealth(player.getMaxHealth());
+        player.setFoodLevel(20);
+        player.setSaturation(20);
         player.setFallDistance(0);
         player.teleport(startLocation());
         player.sendMessage(Component.text("Parkour dnia: ukończ trasę, by wylosować nagrodę. /event opusc — wyjście."));
@@ -163,6 +198,12 @@ final class ParkourEvent implements Listener {
         state.location = player.getLocation();
         state.health = player.getHealth();
         state.food = player.getFoodLevel();
+        state.exp = player.getExp();
+        state.level = player.getLevel();
+        state.totalExp = player.getTotalExperience();
+        state.saturation = player.getSaturation();
+        state.allowFlight = player.getAllowFlight();
+        state.flying = player.isFlying();
         return state;
     }
 
@@ -174,6 +215,12 @@ final class ParkourEvent implements Listener {
         player.getInventory().setItemInOffHand(state.offhand == null ? null : state.offhand.clone());
         player.setGameMode(state.gameMode == null ? GameMode.SURVIVAL : state.gameMode);
         player.setFoodLevel(Math.max(0, Math.min(20, state.food)));
+        player.setSaturation(Math.max(0, Math.min(20, state.saturation)));
+        player.setTotalExperience(Math.max(0, state.totalExp));
+        player.setLevel(Math.max(0, state.level));
+        player.setExp(Math.max(0, Math.min(1, state.exp)));
+        player.setAllowFlight(state.allowFlight);
+        if (state.allowFlight) player.setFlying(state.flying);
         player.setHealth(Math.max(1, Math.min(state.health, player.getMaxHealth())));
         saveSnapshots();
         if (state.location != null && state.location.getWorld() != null) player.teleport(state.location);
@@ -248,7 +295,7 @@ final class ParkourEvent implements Listener {
         if (next >= steps.size()) return;
         Step target = steps.get(next);
         if (Math.abs(to.getBlockX() - target.x) <= 1 && Math.abs(to.getBlockZ() - target.z) <= 1
-            && to.getBlockY() >= target.y + 1 && to.getBlockY() <= target.y + 3) {
+            && to.getBlockY() == target.y + 1) {
             progress.put(id, next + 1);
             if ((next + 1) % 4 == 0) checkpoints.put(id, next);
             player.sendMessage("Punkt kontrolny " + (next + 1) + "/" + steps.size() + ".");
@@ -269,9 +316,18 @@ final class ParkourEvent implements Listener {
         return new Location(world, step.x + 0.5, step.y + 1, step.z + 0.5);
     }
 
-    @EventHandler public void onFallDamage(EntityDamageEvent event) {
-        if (event.getEntity() instanceof Player player && players.contains(player.getUniqueId())
-            && event.getCause() == EntityDamageEvent.DamageCause.FALL) event.setCancelled(true);
+    @EventHandler public void onDamage(EntityDamageEvent event) {
+        if (event.getEntity() instanceof Player player && players.contains(player.getUniqueId()))
+            event.setCancelled(true);
+    }
+
+    @EventHandler public void onDrop(PlayerDropItemEvent event) {
+        if (players.contains(event.getPlayer().getUniqueId())) event.setCancelled(true);
+    }
+
+    @EventHandler public void onPickup(EntityPickupItemEvent event) {
+        if (event.getEntity() instanceof Player player && players.contains(player.getUniqueId()))
+            event.setCancelled(true);
     }
 
     @EventHandler public void onBreak(BlockBreakEvent event) {
@@ -345,6 +401,13 @@ final class ParkourEvent implements Listener {
         if (rotationDate == null) rotationDate = today;
         if (!today.isAfter(rotationDate)) return;
         if (clearedThisCycle) {
+            for (UUID id : new ArrayList<>(players)) {
+                Player player = Bukkit.getPlayer(id);
+                if (player != null) {
+                    player.sendMessage("Nadszedł nowy dzień — kończymy poprzednią trasę.");
+                    leave(player);
+                }
+            }
             clearCourse(steps);
             seed = new Random().nextLong();
             cycle++;
@@ -395,6 +458,12 @@ final class ParkourEvent implements Listener {
             data.set(path + ".location", state.location);
             data.set(path + ".health", state.health);
             data.set(path + ".food", state.food);
+            data.set(path + ".exp", state.exp);
+            data.set(path + ".level", state.level);
+            data.set(path + ".total-exp", state.totalExp);
+            data.set(path + ".saturation", state.saturation);
+            data.set(path + ".allow-flight", state.allowFlight);
+            data.set(path + ".flying", state.flying);
         });
         write(data, playersFile, "parkour-players.tmp");
     }
@@ -417,6 +486,12 @@ final class ParkourEvent implements Listener {
                 state.location = cfg.getLocation("location");
                 state.health = cfg.getDouble("health", 20);
                 state.food = cfg.getInt("food", 20);
+                state.exp = (float) cfg.getDouble("exp", 0);
+                state.level = cfg.getInt("level", 0);
+                state.totalExp = cfg.getInt("total-exp", 0);
+                state.saturation = (float) cfg.getDouble("saturation", 20);
+                state.allowFlight = cfg.getBoolean("allow-flight", false);
+                state.flying = cfg.getBoolean("flying", false);
                 snapshots.put(id, state);
             } catch (IllegalArgumentException ex) {
                 plugin.getLogger().warning("Pominięto błędny zapis EQ parkour: " + raw);
