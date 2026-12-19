@@ -12,6 +12,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
 import org.bukkit.event.*;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
@@ -171,6 +172,7 @@ final class PvpArena implements Listener {
         firstWinCoins = Math.max(0, cfg.getInt("pvp.reward-coins-first-win", 50));
         tenWinsCoins = Math.max(0, cfg.getInt("pvp.reward-coins-10-wins", 100));
         ready = arenaWorld != null && spawns.size() >= 2;
+        if (arenaWorld != null) arenaWorld.setPVP(true);
         if (!ready) plugin.getLogger().warning("Arena PvP nieaktywna: ustaw pvp.arena.world i co najmniej dwa spawny w konfiguracji. Tryb drużyn wymaga czterech spawnów.");
     }
 
@@ -359,10 +361,19 @@ final class PvpArena implements Listener {
     }
 
     @EventHandler(ignoreCancelled = true) public void onTeamDamage(EntityDamageByEntityEvent event) {
-        if (!(event.getEntity() instanceof Player victim) || !(event.getDamager() instanceof Player attacker)) return;
+        if (!(event.getEntity() instanceof Player victim) || victim.getWorld() != arenaWorld) return;
+        Player attacker = null;
+        if (event.getDamager() instanceof Player player) attacker = player;
+        else if (event.getDamager() instanceof Projectile projectile
+            && projectile.getShooter() instanceof Player player) attacker = player;
+        if (attacker == null) return;
         Match match = playerMatch.get(attacker.getUniqueId());
-        if (match == null || match != playerMatch.get(victim.getUniqueId()) || match.mode != Mode.TEAMS) return;
-        if (Objects.equals(match.teams.get(attacker.getUniqueId()), match.teams.get(victim.getUniqueId())))
+        if (match == null || match != playerMatch.get(victim.getUniqueId())) {
+            event.setCancelled(true);
+            return;
+        }
+        if (match.mode == Mode.TEAMS
+            && Objects.equals(match.teams.get(attacker.getUniqueId()), match.teams.get(victim.getUniqueId())))
             event.setCancelled(true);
     }
 
