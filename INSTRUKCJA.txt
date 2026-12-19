@@ -24,6 +24,8 @@ MONETY
 /monety — pokaż własne saldo.
 /monety saldo <gracz> — sprawdź saldo gracza.
 /monety top — ranking sald.
+/monety czas — aktywny czas gry łącznie i dzisiaj.
+Nagrody za czas, strefę czasu i limit AFK ustawisz w plugins/KrzywyCoins/config.yml.
 Komendy administracyjne: /monety daj|zabierz|ustaw <gracz|UUID> <ilość>.
 Eventy mogą wydawać nagrody bezpośrednio na konto, identyfikowane przez UUID.
 Dane są przechowywane w plugins/KrzywyCoins/monety.yml.
