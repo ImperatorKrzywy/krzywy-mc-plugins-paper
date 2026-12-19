@@ -38,7 +38,7 @@ public final class KrzywyCoins extends JavaPlugin implements Listener {
     private final Map<UUID, Long> lastActivity = new HashMap<>();
     private File dataFile;
     private ZoneId playtimeZone = ZoneId.of("Europe/Warsaw");
-    private long inactivityMillis = 300_000L;
+    private long inactivityMillis = 600_000L;
     private long lastSaveAt;
 
     @Override public void onEnable() {
@@ -97,7 +97,7 @@ public final class KrzywyCoins extends JavaPlugin implements Listener {
             playtimeZone = ZoneId.of("Europe/Warsaw");
             getLogger().warning("Nieznana strefa czasu playtime.timezone: " + zone + ". Używam Europe/Warsaw.");
         }
-        inactivityMillis = Math.max(60, getConfig().getLong("playtime.afk-timeout-seconds", 300)) * 1000L;
+        inactivityMillis = Math.max(60, getConfig().getLong("playtime.afk-timeout-seconds", 600)) * 1000L;
     }
 
     private void tickPlaytime() {
@@ -139,7 +139,7 @@ public final class KrzywyCoins extends JavaPlugin implements Listener {
         int stage = daily ? stats.dailyStage : stats.lifetimeStage;
         int maxStage = Math.max(1, Math.min(40, getConfig().getInt(root + ".max-stage", daily ? 5 : 20)));
         long firstMinutes = Math.max(1, getConfig().getLong(root + ".first-threshold-minutes", daily ? 30 : 60));
-        long firstReward = Math.max(1, getConfig().getLong(root + ".first-reward", daily ? 5 : 10));
+        long firstReward = Math.max(1, getConfig().getLong(root + ".first-reward", daily ? 8 : 15));
         double multiplier = getConfig().getDouble(root + ".multiplier", 2.0);
         if (!Double.isFinite(multiplier) || multiplier < 1.0 || multiplier > 10.0) multiplier = 2.0;
         boolean changed = false;
