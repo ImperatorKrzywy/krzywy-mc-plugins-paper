@@ -71,3 +71,15 @@ Na podstawie repozytorium i zrzutu folderu pluginów: Paper 26.3; WorldEdit, Gri
 ## Waluta i nagrody za aktywność
 
 Docelowo gracze mają zdobywać walutę za rozgrywki, zwycięstwa i osiągnięcia eventowe. Powstaje osobny plugin KrzywyCoins z własnym saldem monet dla każdego UUID gracza. Saldo jest wspólne na całym serwerze (nie zależy od świata), niezależne od pieniędzy EssentialsX/Vault. KrzywyEvents będzie naliczał monety za uczestnictwo, zwycięstwa i osiągnięcia; wallet ma udostępniać komendy i API dla kolejnych pluginów.
+
+## Następny tryb: Parkour dnia
+
+- Stała pozycja w menu eventów; otwiera aktualną trasę parkour.
+- Polityka rotacji konfigurowalna: zmiana o północy czasu Europe/Warsaw albo po pierwszym ukończeniu, po konfigurowalnym czasie (propozycja na start: 15 minut). W trybie po ukończeniu można ustawić maksymalny czas życia mapy jako zabezpieczenie, gdy nikt jej nie przejdzie.
+- Rotować należy między przygotowanymi, lekkimi trasami/mapami albo zmontowanymi wcześniej segmentami. Nie generować dużego świata losowo w trakcie gry; na serwerze aktywna ma być tylko potrzebna trasa.
+- Warunek mety powinien obsługiwać punkty kontrolne w kolejności, aby nie dało się odebrać nagrody przez samo wejście na metę.
+- Każdy gracz może dostać jedną losową nagrodę za ukończenie danego obiegu trasy. Wagi nagród i lista są konfigurowalne.
+- Pula może zawierać zwykłe itemy, monety KrzywyCoins, skrzynki KrzywyLootboxes i przedmioty KrzywyItems (np. kremówkę, wodę święconą lub napój Florydy). Wydanie musi być idempotentne i działać na koncie głównym po zakończeniu biegu.
+- Po rozpoczęciu rotacji gracze będą mieli czas na dokończenie; po przełączeniu stara trasa zamyka wejścia, gracze wracają do lobby, a nowa staje się aktywna.
+
+Do przygotowania tej części potrzebna będzie paczka pierwszych tras parkour (schematy albo gotowe światy) i wybór, czy na start zmieniamy trasę codziennie czy po pierwszym ukończeniu.
