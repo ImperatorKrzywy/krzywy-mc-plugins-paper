@@ -302,6 +302,8 @@ final class PvpArena implements Listener {
             player.getInventory().setItemInOffHand(null);
             for (ItemStack item : kit) player.getInventory().addItem(item.clone());
             player.sendMessage(Component.text("Start! Tryb: " + mode.label, NamedTextColor.GOLD));
+            if (mode == Mode.TEAMS)
+                player.sendMessage("Twoja drużyna: " + (match.teams.get(id) == 0 ? "Czerwona" : "Niebieska") + ".");
             index++;
         }
         queue.removeAll(selected);
