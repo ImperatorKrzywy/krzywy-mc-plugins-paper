@@ -1,7 +1,7 @@
 # Pluginy Krzywego dla Paper
 
 Gotowe JAR-y są w Releases. Repo zawiera KrzywyItems, KrzywyScoreboard,
-KrzywyEvents i KrzywyLootboxes. Kod i konfiguracje są w katalogu plugins/.
+KrzywyEvents, KrzywyLootboxes i KrzywyCoins. Kod i konfiguracje są w katalogu plugins/.
 Workflow publikacji pakuje zweryfikowane JAR-y z jars/ do wydania oznaczonego
 commitem. Przy zmianie źródeł zbuduj ponownie odpowiedni JAR przed publikacją.
 
