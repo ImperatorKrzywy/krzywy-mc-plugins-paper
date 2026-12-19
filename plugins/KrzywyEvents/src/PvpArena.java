@@ -430,7 +430,7 @@ final class PvpArena implements Listener {
             if (winners.contains(id)) reward(id, match.id + ":win", winCoins);
             else reward(id, match.id + ":played", participationCoins);
         }
-        if (winners.isEmpty()) Bukkit.broadcast("⚔ Arena PvP: runda zakończona bez zwycięzcy.");
+        if (winners.isEmpty()) Bukkit.broadcast(Component.text("⚔ Arena PvP: runda zakończona bez zwycięzcy."));
         else {
             for (UUID id : winners) {
                 int totalWins = wins.merge(id, 1, Integer::sum);
@@ -438,7 +438,7 @@ final class PvpArena implements Listener {
                 if (totalWins == 10) reward(id, match.id + ":achievement-10-wins", tenWinsCoins);
                 Player player = Bukkit.getPlayer(id);
                 String name = player == null ? id.toString() : player.getName();
-                Bukkit.broadcast("⚔ Arena PvP: zwycięża " + name + "!");
+                Bukkit.broadcast(Component.text("⚔ Arena PvP: zwycięża " + name + "!"));
             }
             saveWins();
         }
