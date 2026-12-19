@@ -13,6 +13,7 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.*;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -254,8 +255,10 @@ final class PvpArena implements Listener {
         LinkedHashSet<UUID> queue = queues.get(mode);
         if (active.containsKey(mode) || queue.size() < mode.minimum) return;
         Match match = new Match(mode);
+        List<UUID> selected = new ArrayList<>(queue);
+        if (mode == Mode.DUEL && selected.size() > 2) selected = new ArrayList<>(selected.subList(0, 2));
         int index = 0;
-        for (UUID id : new ArrayList<>(queue)) {
+        for (UUID id : selected) {
             Player player = Bukkit.getPlayer(id);
             if (player == null) continue;
             if (snapshots.containsKey(id)) restore(player);
@@ -277,7 +280,7 @@ final class PvpArena implements Listener {
             player.sendMessage(Component.text("Start! Tryb: " + mode.label, NamedTextColor.GOLD));
             index++;
         }
-        queue.clear();
+        queue.removeAll(selected);
         startsAt.remove(mode);
         if (match.alive.size() < mode.minimum) {
             for (UUID id : match.alive) {
@@ -294,7 +297,7 @@ final class PvpArena implements Listener {
     private void snapshot(Player player) {
         Snapshot state = new Snapshot();
         PlayerInventory inventory = player.getInventory();
-        state.contents = inventory.getContents();
+        state.contents = inventory.getStorageContents();
         state.armor = inventory.getArmorContents();
         state.offhand = inventory.getItemInOffHand();
         state.exp = player.getExp();
@@ -312,7 +315,7 @@ final class PvpArena implements Listener {
     private void restore(Player player) {
         Snapshot state = snapshots.remove(player.getUniqueId());
         if (state == null) return;
-        player.getInventory().setContents(cloneItems(state.contents));
+        player.getInventory().setStorageContents(cloneItems(state.contents));
         player.getInventory().setArmorContents(cloneItems(state.armor));
         player.getInventory().setItemInOffHand(state.offhand == null ? null : state.offhand.clone());
         player.setGameMode(state.gameMode == null ? GameMode.SURVIVAL : state.gameMode);
@@ -331,6 +334,14 @@ final class PvpArena implements Listener {
         ItemStack[] result = new ItemStack[items.length];
         for (int i = 0; i < items.length; i++) result[i] = items[i] == null ? null : items[i].clone();
         return result;
+    }
+
+    @EventHandler(ignoreCancelled = true) public void onTeamDamage(EntityDamageByEntityEvent event) {
+        if (!(event.getEntity() instanceof Player victim) || !(event.getDamager() instanceof Player attacker)) return;
+        Match match = playerMatch.get(attacker.getUniqueId());
+        if (match == null || match != playerMatch.get(victim.getUniqueId()) || match.mode != Mode.TEAMS) return;
+        if (Objects.equals(match.teams.get(attacker.getUniqueId()), match.teams.get(victim.getUniqueId())))
+            event.setCancelled(true);
     }
 
     @EventHandler public void onDeath(PlayerDeathEvent event) {
@@ -365,11 +376,11 @@ final class PvpArena implements Listener {
     }
 
     private void checkWinner(Match match) {
-        if (match.alive.size() > 0) {
+        if (match.mode == Mode.TEAMS) {
             Set<Integer> teamsAlive = new HashSet<>();
             for (UUID id : match.alive) teamsAlive.add(match.teams.getOrDefault(id, 0));
             if (teamsAlive.size() > 1) return;
-        }
+        } else if (match.alive.size() > 1) return;
         active.remove(match.mode);
         List<UUID> winners = new ArrayList<>();
         if (!match.alive.isEmpty()) {
