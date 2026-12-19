@@ -49,6 +49,12 @@ presets:
 
 # Arena PvP. Skopiuj/importuj mapę jako świat i wpisz jej nazwę oraz co najmniej dwa spawny.
 pvp:
+  entry-portal:
+    # Wpisz świat i blok w portalu. Pusta nazwa wyłącza wejście przez portal.
+    world: ''
+    x: 0
+    y: 0
+    z: 0
   arena:
     world: arena_pvp
     spawns: []
@@ -62,3 +68,5 @@ pvp:
     - {item: COOKED_BEEF, amount: 8}
   reward-coins-win: 25
   reward-coins-participation: 5
+  reward-coins-first-win: 50
+  reward-coins-10-wins: 100
