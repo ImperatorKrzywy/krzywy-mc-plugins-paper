@@ -101,6 +101,10 @@ final class PvpArena implements Listener {
         saveWins();
     }
 
+    boolean isBusy(UUID id) {
+        return playerMatch.containsKey(id) || queues.values().stream().anyMatch(queue -> queue.contains(id));
+    }
+
     boolean handleCommand(CommandSender sender, String[] args) {
         if (args.length == 0) {
             if (sender instanceof Player player) openMenu(player);
@@ -189,7 +193,7 @@ final class PvpArena implements Listener {
         };
     }
 
-    private void openMenu(Player player) {
+    void openMenu(Player player) {
         Inventory menu = Bukkit.createInventory(null, 9, Component.text("Arena PvP", NamedTextColor.GOLD));
         setMenuItem(menu, 2, Material.IRON_SWORD, "1v1", "Domyślny tryb · kolejka pojedynków");
         setMenuItem(menu, 4, Material.DIAMOND_SWORD, "FFA", "Każdy na każdego");
@@ -483,7 +487,7 @@ final class PvpArena implements Listener {
             && event.getTo().getBlockZ() == portalBlock.getBlockZ()
             && (System.currentTimeMillis() - portalCooldown.getOrDefault(player.getUniqueId(), 0L)) > 2000) {
             portalCooldown.put(player.getUniqueId(), System.currentTimeMillis());
-            openMenu(player);
+            plugin.openEventMenu(player);
         }
         if (!playerMatch.containsKey(player.getUniqueId())) return;
         if (event.getTo().getWorld() != arenaWorld) {
