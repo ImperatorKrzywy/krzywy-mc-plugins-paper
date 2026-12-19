@@ -62,7 +62,7 @@ Odtwarzanie kopii musi działać także po śmierci, wyjściu z serwera, restarc
 
 ## Pierwszy tryb: arena PvP
 
-Pierwszym grywalnym typem ma być arena PvP. Będzie działać na osobnej mapie, z odizolowanym EQ i nagrodą przyznawaną po zakończeniu rundy na głównym serwerze. Obecne zrzuty na głównym świecie zostają bez zmian. Szczegóły formatu rundy (FFA, 1v1 lub drużyny) do ustalenia przed implementacją logiki zwycięstwa.
+Pierwszym grywalnym typem ma być arena PvP. Będzie działać na osobnej mapie, z odizolowanym EQ i nagrodą przyznawaną po zakończeniu rundy na głównym serwerze. Obecne zrzuty na głównym świecie zostają bez zmian. Format wybierany przez gracza przy dołączaniu: 1v1, każdy na każdego (FFA) lub drużyny. Domyślna i pierwsza implementowana kolejka: 1v1; pozostałe tryby pozostają dostępne do wyboru.
 
 ## Zastany zestaw serwera
 
