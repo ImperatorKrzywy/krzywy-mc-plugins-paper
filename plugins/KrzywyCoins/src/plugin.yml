@@ -1,0 +1,11 @@
+name: KrzywyCoins
+version: '1.1.0'
+main: pl.krzywy.coins.KrzywyCoins
+api-version: '26.3'
+commands:
+  monety:
+    aliases: [coins, coin]
+    description: Wyświetla saldo monet Krzywego serwera.
+permissions:
+  krzywycoins.admin:
+    default: op

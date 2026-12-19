@@ -46,3 +46,41 @@ presets:
   zaopatrzenie: {nazwa: Zrzut Armii Krzywego, czas: 20m, co: 3m, obszar: spawn, prezent: 7m, lup: zaopatrzenie}
   goraczka-zlota: {nazwa: Gorączka złota, czas: 15m, co: 4m, obszar: spawn, prezent: 6m, lup: kopalnia}
   blysk: {nazwa: Błyskawiczny zrzut, czas: 5m, co: 1m, obszar: spawn, prezent: 2m}
+
+# Arena PvP. Skopiuj/importuj mapę jako świat i wpisz jej nazwę oraz co najmniej dwa spawny.
+pvp:
+  entry-portal:
+    # Wpisz świat i blok w portalu. Pusta nazwa wyłącza wejście przez portal.
+    world: ''
+    x: 0
+    y: 0
+    z: 0
+  arena:
+    world: arena_pvp
+    spawns: []
+  queue-seconds: 15
+  kit:
+    - {item: IRON_SWORD, amount: 1}
+    - {item: IRON_HELMET, amount: 1}
+    - {item: IRON_CHESTPLATE, amount: 1}
+    - {item: IRON_LEGGINGS, amount: 1}
+    - {item: IRON_BOOTS, amount: 1}
+    - {item: COOKED_BEEF, amount: 8}
+  reward-coins-win: 25
+  reward-coins-participation: 5
+  reward-coins-first-win: 50
+  reward-coins-10-wins: 100
+
+# Parkour dnia generuje krótką trasę w osobnym świecie płaskim.
+# Nowa trasa pojawi się o północy czasu Europe/Warsaw, jeśli ktoś ukończył bieżącą.
+parkour:
+  world: krzywy_parkour
+  timezone: Europe/Warsaw
+  rewards:
+    - {type: coins, amount: 20, weight: 55}
+    - {type: item, item: GOLDEN_APPLE, amount: 1, weight: 10}
+    - {type: lootbox, id: podstawowa, amount: 1, weight: 10}
+    - {type: krzywyitem, id: holy_water, amount: 1, weight: 8}
+    - {type: krzywyitem, id: holy_water_random, amount: 1, weight: 8}
+    - {type: krzywyitem, id: kremowka, amount: 1, weight: 8}
+    - {type: krzywyitem, id: grzegorz_florida, amount: 1, weight: 1}

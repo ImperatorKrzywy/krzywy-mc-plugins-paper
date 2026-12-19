@@ -1,0 +1,17 @@
+playtime:
+  enabled: true
+  timezone: Europe/Warsaw
+  # Po tylu sekundach bez ruchu/interakcji gracz jest uznawany za AFK.
+  afk-timeout-seconds: 600
+  # Jednorazowe premie za aktywne godziny na serwerze. Progi i nagrody rosną wykładniczo.
+  lifetime:
+    first-threshold-minutes: 60
+    first-reward: 15
+    multiplier: 2.0
+    max-stage: 20
+  # Premie odnawiane codziennie o północy czasu Europe/Warsaw.
+  daily:
+    first-threshold-minutes: 30
+    first-reward: 8
+    multiplier: 2.0
+    max-stage: 5

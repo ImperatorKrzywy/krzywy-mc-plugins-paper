@@ -1,9 +1,11 @@
 # Pluginy Krzywego dla Paper
 
 Gotowe JAR-y są w Releases. Repo zawiera KrzywyItems, KrzywyScoreboard,
-KrzywyEvents i KrzywyLootboxes. Kod i konfiguracje są w katalogu plugins/.
-Workflow publikacji pakuje zweryfikowane JAR-y z jars/ do wydania oznaczonego
-commitem. Przy zmianie źródeł zbuduj ponownie odpowiedni JAR przed publikacją.
+KrzywyEvents, KrzywyLootboxes i KrzywyCoins. Kod i konfiguracje są w katalogu plugins/.
+Po zmianie źródeł pluginów na `main` workflow buduje je poleceniem
+`gradle assemble` (JDK 25), sprawdza JAR-y i publikuje je jako wydanie
+`plugins-<12 znaków SHA>`. Workflow publikacji można też uruchomić ręcznie.
+JAR-y z kompilacji pojawiają się w `plugins/<nazwa>/build/libs/`.
 
 ## Wdrożenie przez GitHub Actions
 
@@ -15,8 +17,8 @@ Jeśli katalog z folderem plugins nie jest głównym katalogiem SFTP, ustaw
 zmienną środowiska `SFTP_ROOT` na ścieżkę widoczną w WinSCP.
 
 W Actions → Wgraj pluginy przez SFTP → Run workflow wpisz tag wydania
-i wybierz jeden plugin albo wszystkie. Odznaczone pole apply tylko
-pokazuje plan. Przed wgraniem zatrzymaj Paper w panelu i zaznacz apply.
+i wybierz `eventy-monety`, aby wgrać tylko KrzywyEvents i KrzywyCoins, albo
+jeden plugin/wszystkie. Odznaczone pole apply tylko pokazuje plan. Przed wgraniem zatrzymaj Paper w panelu i zaznacz apply.
 Po udanym wdrożeniu uruchom Paper w panelu. Nowe pliki sprawdzane są
 przed podmianą, a poprzednie wersje JAR trafiają do katalogu kopii obok
 plugins/. Konfiguracje i dane pluginów są edytowane osobno.
