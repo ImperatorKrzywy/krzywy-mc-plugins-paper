@@ -7,6 +7,7 @@ import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Predicate;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.*;
 import org.bukkit.block.Block;
 import org.bukkit.block.Chest;
@@ -18,7 +19,10 @@ import org.bukkit.event.*;
 import org.bukkit.event.block.*;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.inventory.InventoryMoveItemEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -30,6 +34,7 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
         EventRun withNext(long value) { return new EventRun(name, area, pool, policy, end, interval, value); }
     }
     private record Gift(Location location, long expires, boolean cleanupOnEnd) {}
+    private static final Component EVENT_MENU_TITLE = Component.text("Wydarzenia KrzywegoMC", NamedTextColor.GOLD);
     private static final String USAGE =
         "/event start zrzuty czas:30m co:5m obszar:spawn prezent:usun nazwa:\"Prezenty Mikołaja\"";
     private final Map<String, Gift> gifts = new LinkedHashMap<>();
@@ -37,6 +42,7 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
     private NamespacedKey mark;
     private File stateFile;
     private PvpArena pvpArena;
+    private ParkourEvent parkourEvent;
 
     @Override public void onEnable() {
         saveDefaultConfig();
@@ -47,16 +53,24 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
         loadGifts();
         pvpArena = new PvpArena(this);
         pvpArena.enable();
+        parkourEvent = new ParkourEvent(this);
+        parkourEvent.enable();
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getScheduler().runTaskTimer(this, this::tick, 20L, 20L);
     }
 
     @Override public void onDisable() {
+        if (parkourEvent != null) parkourEvent.disable();
         if (pvpArena != null) pvpArena.disable();
         finish(false);
     }
 
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (args.length == 0 && sender instanceof Player player) {
+            openEventMenu(player);
+            return true;
+        }
+        if (parkourEvent != null && parkourEvent.handleCommand(sender, args)) return true;
         if (pvpArena != null && pvpArena.handleCommand(sender, args)) return true;
         if (!sender.hasPermission("krzywyevents.admin")) return true;
         try {
@@ -100,6 +114,37 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
             sender.sendMessage("KrzywyEvents: " + ex.getMessage());
         }
         return true;
+    }
+
+    boolean isPvpBusy(UUID id) { return pvpArena != null && pvpArena.isBusy(id); }
+
+    void openEventMenu(Player player) {
+        Inventory menu = Bukkit.createInventory(null, 9, EVENT_MENU_TITLE);
+        menu.setItem(3, menuItem(Material.DIAMOND_SWORD, "Arena PvP", "Wybierz 1v1, FFA albo drużyny"));
+        menu.setItem(5, menuItem(Material.FEATHER, "Parkour dnia", "Trasa zmienia się po dniu z ukończeniem"));
+        player.openInventory(menu);
+    }
+
+    private ItemStack menuItem(Material material, String name, String lore) {
+        ItemStack item = new ItemStack(material);
+        ItemMeta meta = item.getItemMeta();
+        meta.displayName(Component.text(name, NamedTextColor.YELLOW));
+        meta.lore(List.of(Component.text(lore, NamedTextColor.GRAY)));
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    @EventHandler public void onEventMenuClick(InventoryClickEvent event) {
+        if (!(event.getWhoClicked() instanceof Player player) || !event.getView().title().equals(EVENT_MENU_TITLE)) return;
+        event.setCancelled(true);
+        if (event.getClickedInventory() != event.getView().getTopInventory()) return;
+        if (event.getRawSlot() == 3 && pvpArena != null) {
+            player.closeInventory();
+            pvpArena.openMenu(player);
+        } else if (event.getRawSlot() == 5 && parkourEvent != null) {
+            player.closeInventory();
+            parkourEvent.enter(player);
+        }
     }
 
     private Map<String, String> parse(String input) {
