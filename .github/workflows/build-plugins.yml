@@ -1,0 +1,37 @@
+name: Buduj pluginy Paper
+on:
+  push:
+    branches: [main, feature/event-worlds]
+    paths:
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'plugins/**/src/**'
+      - '.github/workflows/build-plugins.yml'
+  pull_request:
+    paths:
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'plugins/**/src/**'
+      - '.github/workflows/build-plugins.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '9.1.0'
+      - name: Zbuduj pliki JAR
+        run: gradle assemble
+      - uses: actions/upload-artifact@v4
+        with:
+          name: krzywy-paper-plugins
+          path: 'plugins/*/build/libs/*.jar'
+          if-no-files-found: error
