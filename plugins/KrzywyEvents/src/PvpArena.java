@@ -71,6 +71,10 @@ final class PvpArena implements Listener {
     private int queueSeconds;
     private int winCoins;
     private int participationCoins;
+    private int firstWinCoins;
+    private int tenWinsCoins;
+    private Location portalBlock;
+    private final Map<UUID, Long> portalCooldown = new HashMap<>();
     private boolean ready;
 
     PvpArena(KrzywyEvents plugin) {
@@ -138,6 +142,11 @@ final class PvpArena implements Listener {
                 catch (RuntimeException ex) { plugin.getLogger().warning("Nie udało się załadować świata PvP: " + ex.getMessage()); }
             }
         }
+        portalBlock = null;
+        String portalWorld = cfg.getString("pvp.entry-portal.world", "");
+        World portalTargetWorld = portalWorld.isBlank() ? null : Bukkit.getWorld(portalWorld);
+        if (portalTargetWorld != null) portalBlock = new Location(portalTargetWorld,
+            cfg.getInt("pvp.entry-portal.x"), cfg.getInt("pvp.entry-portal.y"), cfg.getInt("pvp.entry-portal.z"));
         spawns = new ArrayList<>();
         for (Map<?, ?> spawn : cfg.getMapList("pvp.arena.spawns")) {
             double x = number(spawn.get("x"), Double.NaN);
@@ -159,6 +168,8 @@ final class PvpArena implements Listener {
         queueSeconds = Math.max(5, Math.min(120, cfg.getInt("pvp.queue-seconds", 15)));
         winCoins = Math.max(0, cfg.getInt("pvp.reward-coins-win", 25));
         participationCoins = Math.max(0, cfg.getInt("pvp.reward-coins-participation", 5));
+        firstWinCoins = Math.max(0, cfg.getInt("pvp.reward-coins-first-win", 50));
+        tenWinsCoins = Math.max(0, cfg.getInt("pvp.reward-coins-10-wins", 100));
         ready = arenaWorld != null && !spawns.isEmpty();
         if (!ready) plugin.getLogger().warning("Arena PvP nieaktywna: ustaw pvp.arena.world i co najmniej dwa spawny w konfiguracji.");
     }
@@ -398,7 +409,9 @@ final class PvpArena implements Listener {
         if (winners.isEmpty()) Bukkit.broadcast("⚔ Arena PvP: runda zakończona bez zwycięzcy.");
         else {
             for (UUID id : winners) {
-                wins.merge(id, 1, Integer::sum);
+                int totalWins = wins.merge(id, 1, Integer::sum);
+                if (totalWins == 1) reward(id, match.id + ":achievement-first-win", firstWinCoins);
+                if (totalWins == 10) reward(id, match.id + ":achievement-10-wins", tenWinsCoins);
                 Player player = Bukkit.getPlayer(id);
                 String name = player == null ? id.toString() : player.getName();
                 Bukkit.broadcast("⚔ Arena PvP: zwycięża " + name + "!");
@@ -437,7 +450,18 @@ final class PvpArena implements Listener {
     }
 
     @EventHandler public void onMove(PlayerMoveEvent event) {
-        if (event.getTo() == null || !playerMatch.containsKey(event.getPlayer().getUniqueId())) return;
+        if (event.getTo() == null) return;
+        Player player = event.getPlayer();
+        if (!playerMatch.containsKey(player.getUniqueId()) && portalBlock != null
+            && event.getTo().getWorld() == portalBlock.getWorld()
+            && event.getTo().getBlockX() == portalBlock.getBlockX()
+            && event.getTo().getBlockY() == portalBlock.getBlockY()
+            && event.getTo().getBlockZ() == portalBlock.getBlockZ()
+            && (System.currentTimeMillis() - portalCooldown.getOrDefault(player.getUniqueId(), 0L)) > 2000) {
+            portalCooldown.put(player.getUniqueId(), System.currentTimeMillis());
+            openMenu(player);
+        }
+        if (!playerMatch.containsKey(player.getUniqueId())) return;
         if (event.getTo().getWorld() != arenaWorld) {
             event.setCancelled(true);
             event.getPlayer().sendMessage("Podczas walki nie można opuszczać areny.");
