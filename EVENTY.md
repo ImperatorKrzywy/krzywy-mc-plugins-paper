@@ -79,7 +79,7 @@ Docelowo gracze mają zdobywać walutę za rozgrywki, zwycięstwa i osiągnięci
 - Pierwsza mapa nie jest gotowa. Plugin tworzy mały, płaski świat i lekką trasę z platform; nie generuje rozległego terenu. W przyszłości można podmienić trasę na mapę lub schemat WorldEdit.
 - Warunek mety powinien obsługiwać punkty kontrolne w kolejności, aby nie dało się odebrać nagrody przez samo wejście na metę.
 - Każdy gracz może dostać jedną losową nagrodę za ukończenie danego obiegu trasy. Wagi nagród i lista są konfigurowalne.
-- Pula może zawierać zwykłe itemy, monety KrzywyCoins, skrzynki KrzywyLootboxes i przedmioty KrzywyItems (np. kremówkę, wodę święconą lub napój Florydy). Wydanie musi być idempotentne i działać na koncie głównym po zakończeniu biegu.
+- Pula może zawierać zwykłe itemy, monety KrzywyCoins, skrzynki KrzywyLootboxes i wszystkie typy KrzywyItems: holy_water, holy_water_random, kremowka oraz grzegorz_florida. Wydanie następuje po powrocie gracza z biegu.
 - Przy zmianie dnia aktywni gracze są bezpiecznie wyprowadzani, a stara trasa jest usuwana dopiero przy tworzeniu nowej.
 
 Pierwsza trasa jest budowana automatycznie jako mała konstrukcja w dedykowanym świecie. Nie trzeba przygotowywać mapy, żeby zacząć.
