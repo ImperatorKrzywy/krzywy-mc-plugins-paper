@@ -1,4 +1,4 @@
-KrzywyEvents i KrzywyLootboxes 1.1.0 — Paper 26.3
+KrzywyEvents i KrzywyLootboxes 1.1.0, KrzywyCoins 1.0.0 — Paper 26.3
 
 EVENTY
 /event help
@@ -14,6 +14,14 @@ EVENTY
 Gotowe scenariusze i pule są w plugins/KrzywyEvents/config.yml.
 GriefPrevention omija działki. Zrzuty używają załadowanych chunków.
 Po zmianach w config.yml nowy start eventu odczyta konfigurację ponownie.
+
+MONETY
+/monety — pokaż własne saldo.
+/monety saldo <gracz> — sprawdź saldo gracza.
+/monety top — ranking sald.
+Komendy administracyjne: /monety daj|zabierz|ustaw <gracz|UUID> <ilość>.
+Eventy mogą wydawać nagrody bezpośrednio na konto, identyfikowane przez UUID.
+Dane są przechowywane w plugins/KrzywyCoins/monety.yml.
 
 LOOTBOXY
 /lootbox — nazwy, identyfikatory i ceny.
