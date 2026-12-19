@@ -70,3 +70,14 @@ pvp:
   reward-coins-participation: 5
   reward-coins-first-win: 50
   reward-coins-10-wins: 100
+
+# Parkour dnia generuje krótką trasę w osobnym świecie płaskim.
+# Nowa trasa pojawi się o północy czasu Europe/Warsaw, jeśli ktoś ukończył bieżącą.
+parkour:
+  world: krzywy_parkour
+  timezone: Europe/Warsaw
+  rewards:
+    - {type: coins, amount: 20, weight: 55}
+    - {type: item, item: GOLDEN_APPLE, amount: 1, weight: 20}
+    - {type: krzywyitem, id: kremowka, amount: 1, weight: 15}
+    - {type: lootbox, id: podstawowa, amount: 1, weight: 10}
