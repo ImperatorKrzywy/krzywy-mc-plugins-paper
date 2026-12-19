@@ -238,6 +238,10 @@ final class PvpArena implements Listener {
             return;
         }
         UUID id = player.getUniqueId();
+        if (plugin.isParkourBusy(id)) {
+            player.sendMessage("Najpierw opuść Parkour dnia.");
+            return;
+        }
         if (playerMatch.containsKey(id)) {
             player.sendMessage("Już walczysz. Użyj /event opusc, żeby się wycofać.");
             return;
