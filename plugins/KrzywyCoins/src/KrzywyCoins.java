@@ -5,6 +5,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.*;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -14,19 +16,40 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerItemHeldEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class KrzywyCoins extends JavaPlugin implements Listener {
     private final Map<UUID, Long> balances = new HashMap<>();
     private final Map<UUID, String> names = new HashMap<>();
     private final Set<String> paidAwards = new HashSet<>();
+    private static final class Playtime {
+        long totalActiveSeconds;
+        long dailyActiveSeconds;
+        LocalDate day;
+        int lifetimeStage;
+        int dailyStage;
+    }
+    private final Map<UUID, Playtime> playtime = new HashMap<>();
+    private final Map<UUID, Long> lastActivity = new HashMap<>();
     private File dataFile;
+    private ZoneId playtimeZone = ZoneId.of("Europe/Warsaw");
+    private long inactivityMillis = 300_000L;
+    private long lastSaveAt;
 
     @Override public void onEnable() {
+        saveDefaultConfig();
         dataFile = new File(getDataFolder(), "monety.yml");
         loadData();
+        configurePlaytime();
         Objects.requireNonNull(getCommand("monety")).setExecutor(this);
         getServer().getPluginManager().registerEvents(this, this);
+        getServer().getScheduler().runTaskTimer(this, this::tickPlaytime, 20L, 20L);
+        lastSaveAt = System.currentTimeMillis();
     }
 
     @Override public void onDisable() {
@@ -35,8 +58,118 @@ public final class KrzywyCoins extends JavaPlugin implements Listener {
 
     @EventHandler public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
-        names.put(player.getUniqueId(), player.getName());
-        balances.putIfAbsent(player.getUniqueId(), 0L);
+        UUID id = player.getUniqueId();
+        names.put(id, player.getName());
+        balances.putIfAbsent(id, 0L);
+        Playtime stats = playtime.computeIfAbsent(id, ignored -> new Playtime());
+        lastActivity.put(id, System.currentTimeMillis());
+        rollDaily(stats, LocalDate.now(playtimeZone));
+        saveData();
+    }
+
+    @EventHandler public void onQuit(PlayerQuitEvent event) {
+        lastActivity.remove(event.getPlayer().getUniqueId());
+        saveData();
+    }
+
+    @EventHandler public void onMove(PlayerMoveEvent event) {
+        if (event.getTo() == null) return;
+        var from = event.getFrom();
+        var to = event.getTo();
+        if (from.getBlockX() != to.getBlockX() || from.getBlockY() != to.getBlockY()
+            || from.getBlockZ() != to.getBlockZ()) markActive(event.getPlayer());
+    }
+
+    @EventHandler public void onInteract(PlayerInteractEvent event) { markActive(event.getPlayer()); }
+    @EventHandler public void onHeld(PlayerItemHeldEvent event) { markActive(event.getPlayer()); }
+    @EventHandler public void onInventoryClick(InventoryClickEvent event) {
+        if (event.getWhoClicked() instanceof Player player) markActive(player);
+    }
+
+    private void markActive(Player player) {
+        lastActivity.put(player.getUniqueId(), System.currentTimeMillis());
+    }
+
+    private void configurePlaytime() {
+        String zone = getConfig().getString("playtime.timezone", "Europe/Warsaw");
+        try { playtimeZone = ZoneId.of(zone); }
+        catch (RuntimeException ex) {
+            playtimeZone = ZoneId.of("Europe/Warsaw");
+            getLogger().warning("Nieznana strefa czasu playtime.timezone: " + zone + ". Używam Europe/Warsaw.");
+        }
+        inactivityMillis = Math.max(60, getConfig().getLong("playtime.afk-timeout-seconds", 300)) * 1000L;
+    }
+
+    private void tickPlaytime() {
+        if (!getConfig().getBoolean("playtime.enabled", true)) return;
+        long now = System.currentTimeMillis();
+        LocalDate today = LocalDate.now(playtimeZone);
+        boolean changed = false;
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            UUID id = player.getUniqueId();
+            Playtime stats = playtime.computeIfAbsent(id, ignored -> new Playtime());
+            if (rollDaily(stats, today)) changed = true;
+            if (now - lastActivity.getOrDefault(id, now) > inactivityMillis) continue;
+            stats.totalActiveSeconds++;
+            stats.dailyActiveSeconds++;
+            changed = true;
+            changed |= checkPlaytimeRewards(player, stats, today);
+        }
+        if (changed && now - lastSaveAt >= 60_000L) saveData();
+    }
+
+    private boolean rollDaily(Playtime stats, LocalDate today) {
+        if (today.equals(stats.day)) return false;
+        stats.day = today;
+        stats.dailyActiveSeconds = 0;
+        stats.dailyStage = 0;
+        return true;
+    }
+
+    private boolean checkPlaytimeRewards(Player player, Playtime stats, LocalDate today) {
+        boolean rewarded = false;
+        rewarded |= payMilestones(player, stats, false, today);
+        rewarded |= payMilestones(player, stats, true, today);
+        return rewarded;
+    }
+
+    private boolean payMilestones(Player player, Playtime stats, boolean daily, LocalDate today) {
+        String root = daily ? "playtime.daily" : "playtime.lifetime";
+        long seconds = daily ? stats.dailyActiveSeconds : stats.totalActiveSeconds;
+        int stage = daily ? stats.dailyStage : stats.lifetimeStage;
+        int maxStage = Math.max(1, Math.min(40, getConfig().getInt(root + ".max-stage", daily ? 5 : 20)));
+        long firstMinutes = Math.max(1, getConfig().getLong(root + ".first-threshold-minutes", daily ? 30 : 60));
+        long firstReward = Math.max(1, getConfig().getLong(root + ".first-reward", daily ? 5 : 10));
+        double multiplier = getConfig().getDouble(root + ".multiplier", 2.0);
+        if (!Double.isFinite(multiplier) || multiplier < 1.0 || multiplier > 10.0) multiplier = 2.0;
+        boolean changed = false;
+        while (stage < maxStage) {
+            int next = stage + 1;
+            long threshold = scaled(firstMinutes * 60L, multiplier, next - 1);
+            if (seconds < threshold) break;
+            long reward = scaled(firstReward, multiplier, next - 1);
+            String key = daily ? "playtime:daily:" + today + ":" + next : "playtime:lifetime:" + next;
+            award(player.getUniqueId(), reward, key);
+            stage = next;
+            changed = true;
+        }
+        if (daily) stats.dailyStage = stage;
+        else stats.lifetimeStage = stage;
+        return changed;
+    }
+
+    private long scaled(long base, double multiplier, int exponent) {
+        double value = base * Math.pow(multiplier, exponent);
+        return !Double.isFinite(value) || value >= 1_000_000_000L ? 1_000_000_000L : Math.max(1, (long) value);
+    }
+
+    private void award(UUID player, long amount, String awardId) {
+        String key = player + ":" + awardId;
+        if (!paidAwards.add(key)) return;
+        long current = balance(player);
+        balances.put(player, current > Long.MAX_VALUE - amount ? Long.MAX_VALUE : current + amount);
+        Player online = Bukkit.getPlayer(player);
+        if (online != null) online.sendMessage("Za czas aktywnej gry otrzymujesz " + format(amount) + ".");
         saveData();
     }
 
@@ -186,6 +319,24 @@ public final class KrzywyCoins extends JavaPlugin implements Listener {
             }
         }
         paidAwards.addAll(data.getStringList("wyplacone-nagrody"));
+        ConfigurationSection tracked = data.getConfigurationSection("czas-gry");
+        if (tracked != null) for (String raw : tracked.getKeys(false)) {
+            try {
+                UUID id = UUID.fromString(raw);
+                ConfigurationSection entry = tracked.getConfigurationSection(raw);
+                if (entry == null) continue;
+                Playtime stats = new Playtime();
+                stats.totalActiveSeconds = Math.max(0, entry.getLong("lacznie-sekund"));
+                stats.dailyActiveSeconds = Math.max(0, entry.getLong("dzis-sekund"));
+                try { stats.day = LocalDate.parse(entry.getString("dzien")); }
+                catch (RuntimeException ignored) { stats.day = null; }
+                stats.lifetimeStage = Math.max(0, entry.getInt("etap-lacznie"));
+                stats.dailyStage = Math.max(0, entry.getInt("etap-dzis"));
+                playtime.put(id, stats);
+            } catch (IllegalArgumentException ex) {
+                getLogger().warning("Pominięto błędny zapis czasu gry: " + raw);
+            }
+        }
     }
 
     private void saveData() {
@@ -195,11 +346,20 @@ public final class KrzywyCoins extends JavaPlugin implements Listener {
             data.set("gracze." + id + ".nick", names.getOrDefault(id, ""));
         });
         data.set("wyplacone-nagrody", new ArrayList<>(paidAwards));
+        playtime.forEach((id, stats) -> {
+            String path = "czas-gry." + id;
+            data.set(path + ".lacznie-sekund", stats.totalActiveSeconds);
+            data.set(path + ".dzis-sekund", stats.dailyActiveSeconds);
+            data.set(path + ".dzien", stats.day == null ? "" : stats.day.toString());
+            data.set(path + ".etap-lacznie", stats.lifetimeStage);
+            data.set(path + ".etap-dzis", stats.dailyStage);
+        });
         File temp = new File(getDataFolder(), "monety.tmp");
         try {
             getDataFolder().mkdirs();
             data.save(temp);
             Files.move(temp.toPath(), dataFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            lastSaveAt = System.currentTimeMillis();
         } catch (IOException ex) {
             getLogger().severe("Nie można zapisać sald monet: " + ex.getMessage());
         }
