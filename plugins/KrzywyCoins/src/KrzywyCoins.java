@@ -6,7 +6,6 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.*;
 import org.bukkit.Bukkit;
-import org.bukkit.OfflinePlayer;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
@@ -42,6 +41,7 @@ public final class KrzywyCoins extends JavaPlugin implements Listener {
     }
 
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        try {
         if (args.length == 0 || args.length == 1 && args[0].equalsIgnoreCase("saldo")) {
             if (!(sender instanceof Player player)) {
                 sender.sendMessage("Użycie: /monety saldo <gracz>");
@@ -89,11 +89,12 @@ public final class KrzywyCoins extends JavaPlugin implements Listener {
                 return true;
             }
             String key = target + ":" + awardId;
+            long updated = Math.addExact(balance(target), amount);
             if (!paidAwards.add(key)) {
                 sender.sendMessage("Ta nagroda była już przyznana.");
                 return true;
             }
-            balances.put(target, Math.addExact(balance(target), amount));
+            balances.put(target, updated);
             saveData();
             sender.sendMessage("Przyznano " + format(amount) + " graczowi " + displayName(target) + ".");
             if (Bukkit.getPlayer(target) != null)
@@ -123,6 +124,10 @@ public final class KrzywyCoins extends JavaPlugin implements Listener {
         if (isAdmin(sender))
             sender.sendMessage("Admin: /monety daj|zabierz|ustaw <gracz|UUID> <ilość> | /monety nagroda <gracz|UUID> <ilość> <id>");
         return true;
+        } catch (IllegalArgumentException | ArithmeticException ex) {
+            sender.sendMessage(ex.getMessage());
+            return true;
+        }
     }
 
     private boolean isAdmin(CommandSender sender) {
