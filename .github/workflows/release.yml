@@ -2,7 +2,13 @@ name: Publikuj pluginy
 on:
   push:
     branches: [main]
-    paths: ['jars/**', 'resourcepacks/**', '.github/workflows/release.yml']
+    paths:
+      - 'plugins/**/src/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'jars/**'
+      - 'resourcepacks/**'
+      - '.github/workflows/release.yml'
   workflow_dispatch:
 permissions:
   contents: write
@@ -13,12 +19,22 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
-      - run: |
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '9.1.0'
+      - name: Zbuduj pliki JAR
+        run: gradle assemble
+      - name: Zweryfikuj i opublikuj wydanie
+        run: |
           set -euo pipefail
-          for jar in jars/*.jar; do
+          for jar in plugins/*/build/libs/*.jar; do
             unzip -tq "$jar"
           done
           tag="plugins-${GITHUB_SHA:0:12}"
           if ! gh release view "$tag" > /dev/null 2>&1; then
-            gh release create "$tag" jars/*.jar resourcepacks/*.zip --target "$GITHUB_SHA" --title "Pluginy Paper — ${GITHUB_SHA:0:12}" --notes "Gotowe pliki JAR. Instrukcja wdrażania jest w README."
+            gh release create "$tag" plugins/*/build/libs/*.jar resourcepacks/*.zip --target "$GITHUB_SHA" --title "Pluginy Paper — ${GITHUB_SHA:0:12}" --notes "JAR-y zbudowane ze źródeł. Instrukcja wdrażania jest w README."
           fi
