@@ -70,4 +70,4 @@ Na podstawie repozytorium i zrzutu folderu pluginów: Paper 26.3; WorldEdit, Gri
 
 ## Waluta i nagrody za aktywność
 
-Docelowo gracze mają zdobywać walutę za rozgrywki, zwycięstwa i osiągnięcia eventowe. Na serwerze widać EssentialsX oraz Vault, więc przed tworzeniem osobnego portfela sprawdzimy, czy działa już ekonomia EssentialsX. Jeśli ma być osobne saldo eventowe, należy dodać mały plugin KrzywyCoins z trwałym saldem i komendą/GUI, a KrzywyEvents będzie naliczał nagrody przez API. Wybór między wspólnym saldem EssentialsX a osobnymi monetami eventowymi jest otwarty.
+Docelowo gracze mają zdobywać walutę za rozgrywki, zwycięstwa i osiągnięcia eventowe. Powstaje osobny plugin KrzywyCoins z własnym saldem monet dla każdego UUID gracza. Saldo jest wspólne na całym serwerze (nie zależy od świata), niezależne od pieniędzy EssentialsX/Vault. KrzywyEvents będzie naliczał monety za uczestnictwo, zwycięstwa i osiągnięcia; wallet ma udostępniać komendy i API dla kolejnych pluginów.
