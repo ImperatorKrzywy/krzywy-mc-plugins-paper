@@ -208,6 +208,18 @@ public final class KrzywyCoins extends JavaPlugin implements Listener {
             return true;
         }
 
+        if (args.length == 1 && args[0].equalsIgnoreCase("czas")) {
+            if (!(sender instanceof Player player)) {
+                sender.sendMessage("Użycie: /monety czas <gracz>");
+                return true;
+            }
+            Playtime stats = playtime.get(player.getUniqueId());
+            if (stats == null) stats = new Playtime();
+            sender.sendMessage("Aktywny czas gry: łącznie " + formatTime(stats.totalActiveSeconds)
+                + ", dzisiaj " + formatTime(stats.dailyActiveSeconds) + ".");
+            return true;
+        }
+
         if (args.length == 4 && args[0].equalsIgnoreCase("nagroda")) {
             if (!isAdmin(sender)) return true;
             UUID target = resolve(args[1]);
@@ -253,7 +265,7 @@ public final class KrzywyCoins extends JavaPlugin implements Listener {
             return true;
         }
 
-        sender.sendMessage("Komendy: /monety, /monety saldo [gracz], /monety top");
+        sender.sendMessage("Komendy: /monety, /monety saldo [gracz], /monety top, /monety czas");
         if (isAdmin(sender))
             sender.sendMessage("Admin: /monety daj|zabierz|ustaw <gracz|UUID> <ilość> | /monety nagroda <gracz|UUID> <ilość> <id>");
         return true;
