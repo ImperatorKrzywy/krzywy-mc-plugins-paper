@@ -1,0 +1,460 @@
+package pl.krzywy.events;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.*;
+import net.kyori.adventure.text.Component;
+import org.bukkit.*;
+import org.bukkit.block.Block;
+import org.bukkit.command.CommandSender;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
+import org.bukkit.event.*;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.plugin.java.JavaPlugin;
+
+final class ParkourEvent implements Listener {
+    private record Step(int x, int y, int z, Material material) {}
+    private static final class Snapshot {
+        ItemStack[] contents;
+        ItemStack[] armor;
+        ItemStack offhand;
+        GameMode gameMode;
+        Location location;
+        double health;
+        int food;
+    }
+
+    private final KrzywyEvents plugin;
+    private final File stateFile;
+    private final File playersFile;
+    private final Map<UUID, Snapshot> snapshots = new HashMap<>();
+    private final Set<UUID> players = new HashSet<>();
+    private final Map<UUID, Integer> progress = new HashMap<>();
+    private final Map<UUID, Integer> checkpoints = new HashMap<>();
+    private final Set<String> claimed = new HashSet<>();
+    private World world;
+    private ZoneId zone = ZoneId.of("Europe/Warsaw");
+    private String worldName;
+    private long seed;
+    private long cycle;
+    private LocalDate rotationDate;
+    private boolean clearedThisCycle;
+    private boolean enabled;
+    private List<Step> steps = List.of();
+    private final List<Material> materials = List.of(
+        Material.SMOOTH_STONE, Material.MOSS_BLOCK, Material.OAK_PLANKS,
+        Material.STONE_BRICKS, Material.QUARTZ_BLOCK, Material.COPPER_BLOCK
+    );
+
+    ParkourEvent(KrzywyEvents plugin) {
+        this.plugin = plugin;
+        this.stateFile = new File(plugin.getDataFolder(), "parkour.yml");
+        this.playersFile = new File(plugin.getDataFolder(), "parkour-gracze.yml");
+    }
+
+    void enable() {
+        var cfg = plugin.getConfig();
+        worldName = cfg.getString("parkour.world", "krzywy_parkour");
+        try { zone = ZoneId.of(cfg.getString("parkour.timezone", "Europe/Warsaw")); }
+        catch (RuntimeException ex) { zone = ZoneId.of("Europe/Warsaw"); }
+        boolean folderExisted = new File(Bukkit.getWorldContainer(), worldName).isDirectory();
+        world = Bukkit.getWorld(worldName);
+        if (world == null) {
+            try {
+                world = Bukkit.createWorld(new WorldCreator(worldName).type(WorldType.FLAT).generateStructures(false));
+            } catch (RuntimeException ex) {
+                plugin.getLogger().warning("Nie udało się utworzyć świata parkour: " + ex.getMessage());
+            }
+        }
+        if (world == null) {
+            plugin.getLogger().warning("Parkour dnia wyłączony: nie udało się załadować świata " + worldName + ".");
+            return;
+        }
+        world.setPVP(false);
+        world.setTime(6000);
+        world.setStorm(false);
+        world.setThundering(false);
+        loadState();
+        loadSnapshots();
+        steps = makeCourse(seed);
+        if (!folderExisted || !stateFile.exists()) {
+            buildCourse(steps);
+            saveState();
+        }
+        processRotation(LocalDate.now(zone));
+        enabled = true;
+        plugin.getServer().getPluginManager().registerEvents(this, plugin);
+        plugin.getServer().getScheduler().runTaskTimer(plugin,
+            () -> processRotation(LocalDate.now(zone)), 1200L, 1200L);
+    }
+
+    void disable() {
+        for (Player player : Bukkit.getOnlinePlayers())
+            if (snapshots.containsKey(player.getUniqueId())) restore(player);
+        saveState();
+    }
+
+    boolean isEnabled() { return enabled; }
+
+    boolean enter(Player player) {
+        if (!enabled) {
+            player.sendMessage("Parkour dnia nie jest jeszcze dostępny.");
+            return false;
+        }
+        UUID id = player.getUniqueId();
+        if (players.contains(id)) {
+            player.sendMessage("Już jesteś na trasie. Użyj /event opusc, żeby wyjść.");
+            return true;
+        }
+        if (plugin.pvpArena != null && plugin.pvpArena.isBusy(id)) {
+            player.sendMessage("Najpierw opuść kolejkę albo arenę PvP.");
+            return false;
+        }
+        Snapshot state = snapshot(player);
+        snapshots.put(id, state);
+        saveSnapshots();
+        players.add(id);
+        progress.put(id, 0);
+        checkpoints.put(id, -1);
+        player.getInventory().clear();
+        player.getInventory().setArmorContents(null);
+        player.getInventory().setItemInOffHand(null);
+        player.setGameMode(GameMode.ADVENTURE);
+        player.setFallDistance(0);
+        player.teleport(startLocation());
+        player.sendMessage(Component.text("Parkour dnia: ukończ trasę, by wylosować nagrodę. /event opusc — wyjście."));
+        return true;
+    }
+
+    boolean leave(Player player) {
+        UUID id = player.getUniqueId();
+        if (!players.remove(id)) return false;
+        progress.remove(id);
+        checkpoints.remove(id);
+        restore(player);
+        player.sendMessage("Opuszczasz Parkour dnia.");
+        return true;
+    }
+
+    private Location startLocation() {
+        return new Location(world, 0.5, 101, 0.5);
+    }
+
+    private Snapshot snapshot(Player player) {
+        Snapshot state = new Snapshot();
+        PlayerInventory inventory = player.getInventory();
+        state.contents = inventory.getStorageContents();
+        state.armor = inventory.getArmorContents();
+        state.offhand = inventory.getItemInOffHand();
+        state.gameMode = player.getGameMode();
+        state.location = player.getLocation();
+        state.health = player.getHealth();
+        state.food = player.getFoodLevel();
+        return state;
+    }
+
+    private void restore(Player player) {
+        Snapshot state = snapshots.remove(player.getUniqueId());
+        if (state == null) return;
+        player.getInventory().setStorageContents(cloneItems(state.contents));
+        player.getInventory().setArmorContents(cloneItems(state.armor));
+        player.getInventory().setItemInOffHand(state.offhand == null ? null : state.offhand.clone());
+        player.setGameMode(state.gameMode == null ? GameMode.SURVIVAL : state.gameMode);
+        player.setFoodLevel(Math.max(0, Math.min(20, state.food)));
+        player.setHealth(Math.max(1, Math.min(state.health, player.getMaxHealth())));
+        saveSnapshots();
+        if (state.location != null && state.location.getWorld() != null) player.teleport(state.location);
+    }
+
+    private ItemStack[] cloneItems(ItemStack[] items) {
+        if (items == null) return new ItemStack[0];
+        ItemStack[] result = new ItemStack[items.length];
+        for (int i = 0; i < items.length; i++) result[i] = items[i] == null ? null : items[i].clone();
+        return result;
+    }
+
+    private List<Step> makeCourse(long routeSeed) {
+        Random random = new Random(routeSeed);
+        List<Step> result = new ArrayList<>();
+        int x = 0, z = 0, y = 100;
+        for (int i = 0; i < 20; i++) {
+            x += (i % 5 == 4) ? 6 : 5;
+            if (i % 3 == 2) {
+                int nextZ = z + (random.nextBoolean() ? 2 : -2);
+                z = Math.max(-6, Math.min(6, nextZ));
+            }
+            if (i % 4 == 3 && random.nextBoolean()) y++;
+            result.add(new Step(x, y, z, materials.get(Math.floorMod(i + (int) (routeSeed & 0x7fffffff), materials.size()))));
+        }
+        return result;
+    }
+
+    private void buildCourse(List<Step> course) {
+        platform(0, 100, 0, 4, Material.POLISHED_BLACKSTONE);
+        for (Step step : course) platform(step.x, step.y, step.z, 1, step.material);
+        Step last = course.get(course.size() - 1);
+        platform(last.x + 5, last.y, last.z, 3, Material.GOLD_BLOCK);
+        world.setSpawnLocation(0, 101, 0);
+    }
+
+    private void clearCourse(List<Step> course) {
+        removePlatform(0, 100, 0, 4);
+        for (Step step : course) removePlatform(step.x, step.y, step.z, 1);
+        if (!course.isEmpty()) {
+            Step last = course.get(course.size() - 1);
+            removePlatform(last.x + 5, last.y, last.z, 3);
+        }
+    }
+
+    private void platform(int centerX, int y, int centerZ, int radius, Material material) {
+        for (int x = centerX - radius; x <= centerX + radius; x++)
+            for (int z = centerZ - radius; z <= centerZ + radius; z++)
+                world.getBlockAt(x, y, z).setType(material, false);
+    }
+
+    private void removePlatform(int centerX, int y, int centerZ, int radius) {
+        for (int x = centerX - radius; x <= centerX + radius; x++)
+            for (int z = centerZ - radius; z <= centerZ + radius; z++)
+                world.getBlockAt(x, y, z).setType(Material.AIR, false);
+    }
+
+    @EventHandler public void onMove(PlayerMoveEvent event) {
+        Player player = event.getPlayer();
+        UUID id = player.getUniqueId();
+        if (!players.contains(id) || event.getTo() == null) return;
+        Location to = event.getTo();
+        if (to.getWorld() != world) {
+            event.setCancelled(true);
+            return;
+        }
+        if (to.getY() < 85) {
+            recover(player, id);
+            return;
+        }
+        int next = progress.getOrDefault(id, 0);
+        if (next >= steps.size()) return;
+        Step target = steps.get(next);
+        if (Math.abs(to.getBlockX() - target.x) <= 1 && Math.abs(to.getBlockZ() - target.z) <= 1
+            && to.getBlockY() >= target.y + 1 && to.getBlockY() <= target.y + 3) {
+            progress.put(id, next + 1);
+            if ((next + 1) % 4 == 0) checkpoints.put(id, next);
+            player.sendMessage("Punkt kontrolny " + (next + 1) + "/" + steps.size() + ".");
+            if (next + 1 == steps.size()) complete(player, id);
+        }
+    }
+
+    private void recover(Player player, UUID id) {
+        int checkpoint = checkpoints.getOrDefault(id, -1);
+        Location destination = checkpoint < 0 ? startLocation() : stepLocation(steps.get(checkpoint));
+        player.setFallDistance(0);
+        player.teleport(destination);
+        progress.put(id, checkpoint + 1);
+        player.sendMessage("Spadłeś — wracasz do punktu kontrolnego.");
+    }
+
+    private Location stepLocation(Step step) {
+        return new Location(world, step.x + 0.5, step.y + 1, step.z + 0.5);
+    }
+
+    @EventHandler public void onFallDamage(EntityDamageEvent event) {
+        if (event.getEntity() instanceof Player player && players.contains(player.getUniqueId())
+            && event.getCause() == EntityDamageEvent.DamageCause.FALL) event.setCancelled(true);
+    }
+
+    @EventHandler public void onBreak(BlockBreakEvent event) {
+        if (players.contains(event.getPlayer().getUniqueId())) event.setCancelled(true);
+    }
+
+    @EventHandler public void onPlace(BlockPlaceEvent event) {
+        if (players.contains(event.getPlayer().getUniqueId())) event.setCancelled(true);
+    }
+
+    private void complete(Player player, UUID id) {
+        clearedThisCycle = true;
+        String claim = cycle + ":" + id;
+        boolean newReward = claimed.add(claim);
+        saveState();
+        player.sendMessage("Ukończono Parkour dnia!");
+        if (newReward) giveReward(player);
+        else player.sendMessage("Nagrodę za tę trasę już odebrałeś.");
+        leave(player);
+    }
+
+    private void giveReward(Player player) {
+        List<Map<?, ?>> rewards = plugin.getConfig().getMapList("parkour.rewards");
+        if (rewards.isEmpty()) {
+            player.sendMessage("Brak skonfigurowanych nagród parkour.");
+            return;
+        }
+        int total = 0;
+        for (Map<?, ?> reward : rewards) total += Math.max(0, number(reward.get("weight"), 0));
+        if (total <= 0) return;
+        int roll = new Random().nextInt(total);
+        Map<?, ?> selected = rewards.get(0);
+        for (Map<?, ?> reward : rewards) {
+            roll -= Math.max(0, number(reward.get("weight"), 0));
+            if (roll < 0) { selected = reward; break; }
+        }
+        String type = Objects.toString(selected.get("type"), "").toLowerCase(Locale.ROOT);
+        int amount = Math.max(1, Math.min(64, number(selected.get("amount"), 1)));
+        switch (type) {
+            case "coins" -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
+                "monety nagroda " + player.getUniqueId() + " " + amount + " parkour-" + cycle + "-" + player.getUniqueId());
+            case "lootbox" -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
+                "lootbox daj " + player.getName() + " " + safeId(selected.get("id")) + " " + amount);
+            case "krzywyitem" -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
+                "krzywyitems give " + player.getName() + " " + safeId(selected.get("id")) + " " + amount);
+            case "item" -> {
+                Material material = Material.matchMaterial(Objects.toString(selected.get("item"), ""));
+                if (material == null || !material.isItem() || material.isAir()) {
+                    player.sendMessage("Nieprawidłowy item w puli parkour.");
+                    return;
+                }
+                for (ItemStack extra : player.getInventory().addItem(new ItemStack(material, amount)).values())
+                    player.getWorld().dropItem(player.getLocation(), extra,
+                        drop -> drop.setOwner(player.getUniqueId()));
+            }
+            default -> player.sendMessage("Nieznany typ nagrody parkour: " + type);
+        }
+        player.sendMessage("Wylosowana nagroda: " + type + ".");
+    }
+
+    private String safeId(Object raw) {
+        String id = Objects.toString(raw, "");
+        return id.matches("[a-z0-9_-]+") ? id : "invalid";
+    }
+
+    private int number(Object raw, int fallback) {
+        return raw instanceof Number value ? value.intValue() : fallback;
+    }
+
+    private void processRotation(LocalDate today) {
+        if (rotationDate == null) rotationDate = today;
+        if (!today.isAfter(rotationDate)) return;
+        if (clearedThisCycle) {
+            clearCourse(steps);
+            seed = new Random().nextLong();
+            cycle++;
+            steps = makeCourse(seed);
+            buildCourse(steps);
+            clearedThisCycle = false;
+            plugin.getServer().broadcast(Component.text("🏁 Parkour dnia zmienił trasę!"));
+        }
+        rotationDate = today;
+        saveState();
+    }
+
+    private void loadState() {
+        YamlConfiguration data = YamlConfiguration.loadConfiguration(stateFile);
+        if (!stateFile.exists()) {
+            seed = new Random().nextLong();
+            cycle = 1;
+            rotationDate = LocalDate.now(zone);
+            clearedThisCycle = false;
+            return;
+        }
+        seed = data.getLong("seed", new Random().nextLong());
+        cycle = Math.max(1, data.getLong("cycle", 1));
+        try { rotationDate = LocalDate.parse(data.getString("rotation-date")); }
+        catch (RuntimeException ex) { rotationDate = LocalDate.now(zone); }
+        clearedThisCycle = data.getBoolean("cleared-this-cycle", false);
+        claimed.addAll(data.getStringList("claimed"));
+    }
+
+    private void saveState() {
+        YamlConfiguration data = new YamlConfiguration();
+        data.set("seed", seed);
+        data.set("cycle", cycle);
+        data.set("rotation-date", rotationDate == null ? LocalDate.now(zone).toString() : rotationDate.toString());
+        data.set("cleared-this-cycle", clearedThisCycle);
+        data.set("claimed", new ArrayList<>(claimed));
+        write(data, stateFile, "parkour.tmp");
+    }
+
+    private void saveSnapshots() {
+        YamlConfiguration data = new YamlConfiguration();
+        snapshots.forEach((id, state) -> {
+            String path = "players." + id;
+            data.set(path + ".contents", state.contents == null ? List.of() : Arrays.asList(state.contents));
+            data.set(path + ".armor", state.armor == null ? List.of() : Arrays.asList(state.armor));
+            data.set(path + ".offhand", state.offhand);
+            data.set(path + ".gamemode", state.gameMode == null ? GameMode.SURVIVAL.name() : state.gameMode.name());
+            data.set(path + ".location", state.location);
+            data.set(path + ".health", state.health);
+            data.set(path + ".food", state.food);
+        });
+        write(data, playersFile, "parkour-players.tmp");
+    }
+
+    private void loadSnapshots() {
+        YamlConfiguration data = YamlConfiguration.loadConfiguration(playersFile);
+        ConfigurationSection section = data.getConfigurationSection("players");
+        if (section == null) return;
+        for (String raw : section.getKeys(false)) {
+            try {
+                UUID id = UUID.fromString(raw);
+                ConfigurationSection cfg = section.getConfigurationSection(raw);
+                if (cfg == null) continue;
+                Snapshot state = new Snapshot();
+                state.contents = readItems(cfg.getList("contents"));
+                state.armor = readItems(cfg.getList("armor"));
+                state.offhand = cfg.getItemStack("offhand");
+                try { state.gameMode = GameMode.valueOf(cfg.getString("gamemode", "SURVIVAL")); }
+                catch (IllegalArgumentException ex) { state.gameMode = GameMode.SURVIVAL; }
+                state.location = cfg.getLocation("location");
+                state.health = cfg.getDouble("health", 20);
+                state.food = cfg.getInt("food", 20);
+                snapshots.put(id, state);
+            } catch (IllegalArgumentException ex) {
+                plugin.getLogger().warning("Pominięto błędny zapis EQ parkour: " + raw);
+            }
+        }
+    }
+
+    private ItemStack[] readItems(List<?> values) {
+        if (values == null) return new ItemStack[0];
+        ItemStack[] result = new ItemStack[values.size()];
+        for (int i = 0; i < values.size(); i++)
+            if (values.get(i) instanceof ItemStack item) result[i] = item;
+        return result;
+    }
+
+    @EventHandler public void onQuit(PlayerQuitEvent event) {
+        UUID id = event.getPlayer().getUniqueId();
+        if (players.remove(id)) {
+            progress.remove(id);
+            checkpoints.remove(id);
+        }
+        saveSnapshots();
+        saveState();
+    }
+
+    @EventHandler public void onJoin(PlayerJoinEvent event) {
+        Snapshot state = snapshots.get(event.getPlayer().getUniqueId());
+        if (state != null) Bukkit.getScheduler().runTask(plugin, () -> restore(event.getPlayer()));
+    }
+
+    private void write(YamlConfiguration data, File file, String tempName) {
+        File temp = new File(plugin.getDataFolder(), tempName);
+        try {
+            plugin.getDataFolder().mkdirs();
+            data.save(temp);
+            Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException ex) {
+            plugin.getLogger().severe("Nie można zapisać " + file.getName() + ": " + ex.getMessage());
+        }
+    }
+}
