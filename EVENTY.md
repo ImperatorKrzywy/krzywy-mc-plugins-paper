@@ -82,4 +82,12 @@ Docelowo gracze mają zdobywać walutę za rozgrywki, zwycięstwa i osiągnięci
 - Pula może zawierać zwykłe itemy, monety KrzywyCoins, skrzynki KrzywyLootboxes i przedmioty KrzywyItems (np. kremówkę, wodę święconą lub napój Florydy). Wydanie musi być idempotentne i działać na koncie głównym po zakończeniu biegu.
 - Po rozpoczęciu rotacji gracze będą mieli czas na dokończenie; po przełączeniu stara trasa zamyka wejścia, gracze wracają do lobby, a nowa staje się aktywna.
 
-Do przygotowania tej części potrzebna będzie paczka pierwszych tras parkour (schematy albo gotowe światy) i wybór, czy na start zmieniamy trasę codziennie czy po pierwszym ukończeniu.
+Mapy parkour na razie nie ma. Pierwszą lekką trasę przygotowujemy we własnym zakresie jako małą, stałą konstrukcję w dedykowanym świecie; później można ją zastępować mapami/schematami WorldEdit.
+
+## Monety za aktywny czas gry
+
+- KrzywyCoins nalicza osobno łączny aktywny czas gracza oraz aktywny czas bieżącego dnia w strefie Europe/Warsaw.
+- Naliczanie pauzuje po 5 minutach bez ruchu lub interakcji. Gracz może sprawdzić statystyki przez `/monety czas`.
+- Nagrody są wypłacane na progach wykładniczych. Domyślne progi dzienne: 30 min → 5 monet, 1 h → 10, 2 h → 20, 4 h → 40, 8 h → 80. Po 8 h dzienne progi są wyczerpane do następnego dnia.
+- Nagrody za łączny aktywny czas zaczynają się po 1 h i kolejne progi podwajają się. Czas zaczyna być liczony od instalacji KrzywyCoins; wcześniejszy AFK-owy czas online nie jest dopisywany.
+- Wszystkie wartości, mnożniki i limity etapów są konfigurowalne. Identyfikatory wypłat zabezpieczają przed podwójnym przyznaniem po restarcie.
