@@ -36,6 +36,7 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
     private EventRun active;
     private NamespacedKey mark;
     private File stateFile;
+    private PvpArena pvpArena;
 
     @Override public void onEnable() {
         saveDefaultConfig();
@@ -44,15 +45,19 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
         mark = new NamespacedKey(this, "gift");
         stateFile = new File(getDataFolder(), "skrzynki.yml");
         loadGifts();
+        pvpArena = new PvpArena(this);
+        pvpArena.enable();
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getScheduler().runTaskTimer(this, this::tick, 20L, 20L);
     }
 
     @Override public void onDisable() {
+        if (pvpArena != null) pvpArena.disable();
         finish(false);
     }
 
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (pvpArena != null && pvpArena.handleCommand(sender, args)) return true;
         if (!sender.hasPermission("krzywyevents.admin")) return true;
         try {
             if (args.length == 1 && args[0].equalsIgnoreCase("stop")) {
