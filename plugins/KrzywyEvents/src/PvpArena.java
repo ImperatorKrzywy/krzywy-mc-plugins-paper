@@ -651,11 +651,7 @@ final class PvpArena implements Listener {
     @EventHandler public void onMove(PlayerMoveEvent event) {
         if (event.getTo() == null) return;
         Player player = event.getPlayer();
-        if (!playerMatch.containsKey(player.getUniqueId()) && portalBlock != null
-            && event.getTo().getWorld() == portalBlock.getWorld()
-            && event.getTo().getBlockX() == portalBlock.getBlockX()
-            && event.getTo().getBlockY() == portalBlock.getBlockY()
-            && event.getTo().getBlockZ() == portalBlock.getBlockZ()
+        if (!playerMatch.containsKey(player.getUniqueId()) && isInsidePortal(event.getTo())
             && (System.currentTimeMillis() - portalCooldown.getOrDefault(player.getUniqueId(), 0L)) > 2000) {
             portalCooldown.put(player.getUniqueId(), System.currentTimeMillis());
             plugin.openEventMenu(player);
@@ -665,6 +661,18 @@ final class PvpArena implements Listener {
             event.setCancelled(true);
             event.getPlayer().sendMessage("Podczas walki nie można opuszczać areny.");
         }
+    }
+
+    private boolean isInsidePortal(Location location) {
+        if (portalBlock == null || location.getWorld() != portalBlock.getWorld()) return false;
+        int along = portalAxisX
+            ? location.getBlockX() - portalBlock.getBlockX()
+            : location.getBlockZ() - portalBlock.getBlockZ();
+        int depth = portalAxisX
+            ? location.getBlockZ() - portalBlock.getBlockZ()
+            : location.getBlockX() - portalBlock.getBlockX();
+        int height = location.getBlockY() - portalBlock.getBlockY();
+        return Math.abs(along) <= 1 && depth == 0 && height >= 0 && height <= 2;
     }
 
     private void saveSnapshots() {
