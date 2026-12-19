@@ -1,0 +1,61 @@
+# Eventy na KrzywymMC — założenia implementacyjne
+
+## Cel
+
+Rozbudować istniejący KrzywyEvents o różne typy wydarzeń, zachowując obecną funkcję zrzutów. Wydarzenia mogą działać na głównym świecie albo na osobnych mapach. Nagrody są przyznawane na serwerze głównym.
+
+## Wejście gracza
+
+- Charakterystyczny portal/obszar przy spawnie otwiera lobby wyboru wydarzeń.
+- Komenda `/event` otwiera ten sam wybór bez konieczności podchodzenia do portalu.
+- `/event` dla gracza jest oddzielone od komend administracyjnych. Zarządzanie nadal wymaga uprawnienia `krzywyevents.admin`.
+- Portal ma być konfigurowalny przez świat i granice obszaru, bez kolizji z innymi portalami.
+
+## Typy i lokalizacja wydarzeń
+
+Każdy wpis wydarzenia konfiguruje lokalizację, harmonogram, ekwipunek, warunek ukończenia i nagrodę.
+
+- **Stałe** — dostępne cały czas.
+- **Okresowe** — dostępne w podanym przedziale dat.
+- **O określonej porze** — start i koniec według harmonogramu; opcjonalne okno dołączenia.
+- Lokalizacja: główny świat albo osobny świat/mapa.
+- Zrzuty skrzynek pozostają typem eventu na głównym świecie.
+
+## Ekwipunek
+
+Reguła wybierana dla każdego wydarzenia:
+
+- **Kopia EQ** — zapisanie oryginalnego ekwipunku, oddzielenie ekwipunku eventowego i odtworzenie oryginału przy wyjściu.
+- **Zestaw eventowy** — wyczyszczenie wyposażenia na czas eventu i wydanie zestawu skonfigurowanego dla trybu.
+- **Wspólny EQ** — brak izolacji, jeśli event ma odbywać się na głównym świecie.
+
+Odtwarzanie kopii musi działać także po śmierci, wyjściu z serwera, restarcie i ponownym wejściu. Przywracanie oryginalnego EQ ma następować przed wydaniem nagrody, żeby nie nadpisać nagrody ani nie umożliwić wynoszenia rzeczy z areny.
+
+## Mapy
+
+- WorldEdit jest zainstalowany na serwerze.
+- Schematy mogą być wklejane do przygotowanego świata; gotowe mapy mogą być ładowane jako osobne światy.
+- Każde wydarzenie ma własny punkt wejścia/odrodzenia i ustawienia dostępu.
+- Nie zakładamy Multiverse: repozytorium i zrzut pluginów go nie pokazują. Sposób ładowania osobnych światów należy dobrać w implementacji.
+- Reset mapy musi być jawnie włączony dla konkretnego wydarzenia; nie wolno resetować mapy, na której gracze są obecni.
+
+## Nagrody
+
+- Nagrody trafiają na główny serwer dopiero po spełnieniu warunku ukończenia.
+- Konfiguracja powinna wspierać token KrzywyLootboxes i podstawowe przedmioty.
+- Nagrody muszą być przyznawane najwyżej raz za jedno ukończenie danego uruchomienia eventu.
+- W przypadku wyjścia gracza przed odbiorem nagroda nie może zniknąć ani zostać wydana wielokrotnie.
+
+## Pierwszy zakres
+
+1. Nie zmieniać działania obecnych zrzutów.
+2. Dodać katalog wydarzeń oraz wejście dla graczy przez `/event` i portal.
+3. Dodać obsługę osobnej mapy z konfiguracją spawnu i zasad EQ.
+4. Dodać mechanizm nagród i warunek ukończenia możliwy do wywołania przez konkretny tryb.
+5. Harmonogramy i dodatkowe minigry konfigurować jako kolejne tryby na tym samym szkielecie.
+
+## Rzeczy do ustalenia przed pierwszym eventem na mapie
+
+- Jaka ma być pierwsza konkretna mapa/aktywność (np. parkour, labirynt, PvP)?
+- Czy portal ma prowadzić prosto do lobby eventów czy je otwierać w miejscu?
+- Czy kopia EQ obejmuje także XP, efekty, zdrowie i punkty głodu?
