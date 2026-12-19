@@ -78,6 +78,9 @@ parkour:
   timezone: Europe/Warsaw
   rewards:
     - {type: coins, amount: 20, weight: 55}
-    - {type: item, item: GOLDEN_APPLE, amount: 1, weight: 20}
-    - {type: krzywyitem, id: kremowka, amount: 1, weight: 15}
+    - {type: item, item: GOLDEN_APPLE, amount: 1, weight: 10}
     - {type: lootbox, id: podstawowa, amount: 1, weight: 10}
+    - {type: krzywyitem, id: holy_water, amount: 1, weight: 8}
+    - {type: krzywyitem, id: holy_water_random, amount: 1, weight: 8}
+    - {type: krzywyitem, id: kremowka, amount: 1, weight: 8}
+    - {type: krzywyitem, id: grzegorz_florida, amount: 1, weight: 1}
