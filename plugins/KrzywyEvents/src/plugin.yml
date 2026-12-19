@@ -2,12 +2,11 @@ name: KrzywyEvents
 version: '1.1.0'
 main: pl.krzywy.events.KrzywyEvents
 api-version: '26.3'
-softdepend: [GriefPrevention]
+softdepend: [GriefPrevention, KrzywyCoins]
 commands:
   event:
     aliases: [krzywyevent]
-    permission: krzywyevents.admin
-    description: Zarządza zrzutami.
+    description: Otwiera wydarzenia i zarządza nimi.
 permissions:
   krzywyevents.admin:
     default: op
