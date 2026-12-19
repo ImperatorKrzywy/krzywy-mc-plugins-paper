@@ -344,9 +344,9 @@ final class ParkourEvent implements Listener {
         boolean newReward = claimed.add(claim);
         saveState();
         player.sendMessage("Ukończono Parkour dnia!");
+        leave(player);
         if (newReward) giveReward(player);
         else player.sendMessage("Nagrodę za tę trasę już odebrałeś.");
-        leave(player);
     }
 
     private void giveReward(Player player) {
