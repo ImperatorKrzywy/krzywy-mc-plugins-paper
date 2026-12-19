@@ -235,7 +235,7 @@ final class PvpArena implements Listener {
         for (Mode mode : Mode.values()) {
             LinkedHashSet<UUID> queue = queues.get(mode);
             queue.removeIf(id -> Bukkit.getPlayer(id) == null || playerMatch.containsKey(id));
-            if (active.containsKey(mode) || queue.size() < mode.minimum) {
+            if (!active.isEmpty() || queue.size() < mode.minimum) {
                 startsAt.remove(mode);
                 continue;
             }
@@ -253,7 +253,7 @@ final class PvpArena implements Listener {
 
     private void startMatch(Mode mode) {
         LinkedHashSet<UUID> queue = queues.get(mode);
-        if (active.containsKey(mode) || queue.size() < mode.minimum) return;
+        if (!active.isEmpty() || queue.size() < mode.minimum) return;
         Match match = new Match(mode);
         List<UUID> selected = new ArrayList<>(queue);
         if (mode == Mode.DUEL && selected.size() > 2) selected = new ArrayList<>(selected.subList(0, 2));
