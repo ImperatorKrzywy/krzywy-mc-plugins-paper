@@ -17,8 +17,8 @@ Jeśli katalog z folderem plugins nie jest głównym katalogiem SFTP, ustaw
 zmienną środowiska `SFTP_ROOT` na ścieżkę widoczną w WinSCP.
 
 W Actions → Wgraj pluginy przez SFTP → Run workflow wpisz tag wydania
-i wybierz `eventy-monety`, aby wgrać tylko KrzywyEvents i KrzywyCoins, albo
-jeden plugin/wszystkie. Odznaczone pole apply tylko pokazuje plan. Przed wgraniem zatrzymaj Paper w panelu i zaznacz apply.
+i wybierz `eventy-monety-panel`, aby wgrać eventy, monety i saldo na tablicy,
+`eventy-monety` dla samych eventów i monet albo jeden plugin/wszystkie. Odznaczone pole apply tylko pokazuje plan. Przed wgraniem zatrzymaj Paper w panelu i zaznacz apply.
 Po udanym wdrożeniu uruchom Paper w panelu. Nowe pliki sprawdzane są
 przed podmianą, a poprzednie wersje JAR trafiają do katalogu kopii obok
 plugins/. Konfiguracje i dane pluginów są edytowane osobno.

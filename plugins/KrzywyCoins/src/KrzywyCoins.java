@@ -303,6 +303,8 @@ public final class KrzywyCoins extends JavaPlugin implements Listener {
         }
     }
 
+    public long getBalance(UUID player) { return balance(player); }
+
     private long balance(UUID player) { return balances.getOrDefault(player, 0L); }
 
     private String displayName(UUID player) {
