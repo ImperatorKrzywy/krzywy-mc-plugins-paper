@@ -59,3 +59,11 @@ Odtwarzanie kopii musi działać także po śmierci, wyjściu z serwera, restarc
 - Jaka ma być pierwsza konkretna mapa/aktywność (np. parkour, labirynt, PvP)?
 - Czy portal ma prowadzić prosto do lobby eventów czy je otwierać w miejscu?
 - Czy kopia EQ obejmuje także XP, efekty, zdrowie i punkty głodu?
+
+## Pierwszy tryb: arena PvP
+
+Pierwszym grywalnym typem ma być arena PvP. Będzie działać na osobnej mapie, z odizolowanym EQ i nagrodą przyznawaną po zakończeniu rundy na głównym serwerze. Obecne zrzuty na głównym świecie zostają bez zmian. Szczegóły formatu rundy (FFA, 1v1 lub drużyny) do ustalenia przed implementacją logiki zwycięstwa.
+
+## Zastany zestaw serwera
+
+Na podstawie repozytorium i zrzutu folderu pluginów: Paper 26.3; WorldEdit, GriefPrevention, LuckPerms, Vault, Geyser/Floodgate, EssentialsX oraz własne KrzywyEvents, KrzywyItems, KrzywyLootboxes i KrzywyScoreboard. Nie widać Multiverse, więc osobne światy należy ładować wewnętrznie albo dopiero zdecydować o dodaniu managera światów.
