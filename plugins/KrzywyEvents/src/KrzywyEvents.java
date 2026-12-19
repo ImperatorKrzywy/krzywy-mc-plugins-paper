@@ -118,6 +118,7 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
     }
 
     boolean isPvpBusy(UUID id) { return pvpArena != null && pvpArena.isBusy(id); }
+    boolean isParkourBusy(UUID id) { return parkourEvent != null && parkourEvent.isParticipating(id); }
 
     void openEventMenu(Player player) {
         Inventory menu = Bukkit.createInventory(null, 9, EVENT_MENU_TITLE);
