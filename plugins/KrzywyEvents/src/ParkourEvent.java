@@ -118,6 +118,7 @@ final class ParkourEvent implements Listener {
     }
 
     boolean isEnabled() { return enabled; }
+    boolean isParticipating(UUID id) { return players.contains(id); }
 
     boolean handleCommand(CommandSender sender, String[] args) {
         if (args.length == 1 && args[0].equalsIgnoreCase("parkour")) {
