@@ -6,10 +6,10 @@ Rozbudować istniejący KrzywyEvents o różne typy wydarzeń, zachowując obecn
 
 ## Wejście gracza
 
-- Charakterystyczny portal/obszar przy spawnie otwiera lobby wyboru wydarzeń.
+- KrzywyEvents automatycznie buduje przy spawnie charakterystyczną bramę z płonącego obsydianu, ametystu i animowanych cząsteczek. Stawia ją wyłącznie w pustym, równym miejscu; lokalizację zapamiętuje w konfiguracji.
 - Komenda `/event` otwiera ten sam wybór bez konieczności podchodzenia do portalu.
 - `/event` dla gracza jest oddzielone od komend administracyjnych. Zarządzanie nadal wymaga uprawnienia `krzywyevents.admin`.
-- Portal ma być konfigurowalny przez świat i granice obszaru, bez kolizji z innymi portalami.
+- Brama nie jest portalem Netheru ani Endu: wejście otwiera menu eventów. Jeśli nie znajdzie bezpiecznego miejsca, plugin zostawia świat bez zmian, a gracze nadal mogą użyć `/event`.
 
 ## Typy i lokalizacja wydarzeń
 

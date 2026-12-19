@@ -1,7 +1,7 @@
-KrzywyEvents 1.3.0, KrzywyCoins 1.1.0 i KrzywyLootboxes 1.1.0 — Paper 26.3
+KrzywyEvents 1.3.1, KrzywyCoins 1.1.0 i KrzywyLootboxes 1.1.0 — Paper 26.3
 
 EVENTY
-/event — menu eventów: Arena PvP i Parkour dnia.
+/event — menu eventów: Arena PvP i Parkour dnia. Plugin automatycznie buduje charakterystyczną bramę przy spawnie.
 /event pvp — wybór formatu: 1v1, FFA albo drużyny.
 /event parkour — wejście na aktualną trasę parkour.
 /event pvp 1v1|ffa|druzyny — dołącz do kolejki.
