@@ -227,6 +227,10 @@ final class PvpArena implements Listener {
             player.sendMessage("Arena PvP nie jest jeszcze skonfigurowana.");
             return;
         }
+        if (mode == Mode.TEAMS && spawns.size() < 4) {
+            player.sendMessage("Tryb drużyn wymaga co najmniej czterech punktów odrodzenia na arenie.");
+            return;
+        }
         UUID id = player.getUniqueId();
         if (playerMatch.containsKey(id)) {
             player.sendMessage("Już walczysz. Użyj /event opusc, żeby się wycofać.");
