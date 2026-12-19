@@ -3,7 +3,7 @@
 Gotowe JAR-y są w Releases. Repo zawiera KrzywyItems, KrzywyScoreboard,
 KrzywyEvents, KrzywyLootboxes i KrzywyCoins. Kod i konfiguracje są w katalogu plugins/.
 Workflow publikacji pakuje zweryfikowane JAR-y z jars/ do wydania oznaczonego
-commitem. Przy zmianie źródeł zbuduj ponownie odpowiedni JAR przed publikacją.
+commitem. Źródła pluginów można budować poleceniem `gradle assemble` (JDK 25); JAR-y pojawią się w `plugins/<nazwa>/build/libs/`.
 
 ## Wdrożenie przez GitHub Actions
 
