@@ -1,6 +1,11 @@
 KrzywyEvents i KrzywyLootboxes 1.1.0, KrzywyCoins 1.0.0 — Paper 26.3
 
 EVENTY
+/event — wybór trybu PvP.
+/event pvp — wybór formatu: 1v1, FFA albo drużyny.
+/event pvp 1v1|ffa|druzyny — dołącz do kolejki.
+/event opusc — wyjdź z kolejki albo poddaj walkę.
+1v1 jest domyślną kolejką. Mapa, spawny, zestaw, czas kolejki i nagrody monetowe są w plugins/KrzywyEvents/config.yml.
 /event help
 /event start mikolajki
 /event start zaopatrzenie
