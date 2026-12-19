@@ -8,7 +8,7 @@ on:
       plugin:
         description: Plugin do wgrania
         type: choice
-        options: [wszystkie, KrzywyEvents, KrzywyLootboxes, KrzywyItems, KrzywyScoreboard, KrzywyCoins]
+        options: [eventy-monety, wszystkie, KrzywyEvents, KrzywyLootboxes, KrzywyItems, KrzywyScoreboard, KrzywyCoins]
         default: wszystkie
       apply:
         description: Serwer jest zatrzymany. Wgraj pliki (odznaczone = podgląd)
@@ -45,8 +45,13 @@ jobs:
             echo "::error::Wpisz tag wydania w formacie plugins-XXXXXXXXXXXX (12 znaków szesnastkowych)."
             exit 1
           fi
-          if [[ "$PLUGIN" == wszystkie ]]; then pattern='Krzywy*.jar'; else pattern="$PLUGIN-*.jar"; fi
-          gh release download --dir download --pattern "$pattern" -- "$tag"
+          if [[ "$PLUGIN" == wszystkie ]]; then
+            gh release download --dir download --pattern 'Krzywy*.jar' -- "$tag"
+          elif [[ "$PLUGIN" == eventy-monety ]]; then
+            gh release download --dir download --pattern 'KrzywyEvents-*.jar' --pattern 'KrzywyCoins-*.jar' -- "$tag"
+          else
+            gh release download --dir download --pattern "$PLUGIN-*.jar" -- "$tag"
+          fi
       - name: Sprawdź lub wgraj pliki
         run: |
           python -m pip install 'paramiko>=3.5,<5' 'PyYAML>=6,<7'
