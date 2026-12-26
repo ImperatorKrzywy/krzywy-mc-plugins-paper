@@ -91,3 +91,27 @@ Pierwsza trasa jest budowana automatycznie jako mała konstrukcja w dedykowanym 
 - Nagrody są wypłacane na progach wykładniczych. Domyślne progi dzienne: 30 min → 8 monet, 1 h → 16, 2 h → 32, 4 h → 64, 8 h → 128. Po 8 h dzienne progi są wyczerpane do następnego dnia.
 - Nagrody za łączny aktywny czas zaczynają się po 1 h: 15, 30, 60 monet itd. Kolejne progi podwajają czas i wypłatę. Czas zaczyna być liczony od instalacji KrzywyCoins; wcześniejszy AFK-owy czas online nie jest dopisywany.
 - Wszystkie wartości, mnożniki i limity etapów są konfigurowalne. Identyfikatory wypłat zabezpieczają przed podwójnym przyznaniem po restarcie.
+
+## Oktawowe Lootboxy
+
+KrzywyLootboxes 1.2.0 rozdaje skrzynie w survivalu od 27 grudnia 2026 do
+3 stycznia 2027 włącznie, według czasu Europe/Warsaw. Daty są w sekcji
+`oktawa` w konfiguracji pluginu. Gracz może zdobyć do 3 skrzyń dziennie.
+
+| Aktywność | Szansa |
+|---|---:|
+| Kamień lub głębinowy łupek | 0,10% |
+| Ruda lub pradawne zgliszcza | 2% |
+| Udany połów | 4% |
+| Pokonanie wrogiego moba | 1% |
+
+Plugin oznacza obsługiwane bloki postawione i utworzone po jego włączeniu.
+Bloki istniejące wcześniej nie mają zapisanej historii pochodzenia.
+
+Postaw skrzynię lub wpisz `/lootbox otworz oktawowa`, mając ją w ekwipunku.
+Otwarcie jest darmowe i działa po evencie. Specjalna nagroda z KrzywyItems
+ma 15% szansy, a po 9 kolejnych nietrafieniach dziesiąte otwarcie ją
+gwarantuje. Postęp jest indywidualny i zapisany razem z graczem.
+`/lootbox oktawa` wyświetla termin i postęp. Do próby admin może użyć
+`/lootbox daj <gracz> oktawowa`. KrzywyItems jest wymagany do otwierania,
+a przy wyłączonym KrzywyCoins zwykła pula wypłaca materiały.
