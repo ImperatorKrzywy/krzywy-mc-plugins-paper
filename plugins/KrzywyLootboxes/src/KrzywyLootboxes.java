@@ -38,7 +38,6 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
 
     private NamespacedKey token;
     private NamespacedKey pity;
-    private NamespacedKey daily;
     private LocalDate eventStart;
     private LocalDate eventEnd;
 
@@ -47,7 +46,6 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
         getConfig().options().copyDefaults(true);
         token = new NamespacedKey(this, "box");
         pity = new NamespacedKey(this, "oktawowa/pity");
-        daily = new NamespacedKey(this, "oktawowa/daily");
         try {
             eventStart = LocalDate.parse(getConfig().getString("oktawa.od"));
             eventEnd = LocalDate.parse(getConfig().getString("oktawa.do"));
@@ -338,14 +336,9 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
     private void tryEarn(Player player, double percent) {
         LocalDate date = LocalDate.now(WARSAW);
         if (date.isBefore(eventStart) || date.isAfter(eventEnd) || player.getGameMode() != GameMode.SURVIVAL) return;
-        var data = player.getPersistentDataContainer();
-        String prefix = date + "/";
-        String value = data.getOrDefault(daily, PersistentDataType.STRING, "");
-        int count = value.startsWith(prefix) ? Integer.parseInt(value.substring(prefix.length())) : 0;
-        if (count >= 3 || ThreadLocalRandom.current().nextDouble(100) >= percent) return;
-        data.set(daily, PersistentDataType.STRING, prefix + (count + 1));
+        if (ThreadLocalRandom.current().nextDouble(100) >= percent) return;
         deliver(player, token(OCTAVE, 1));
-        player.sendMessage("Zdobywasz Oktawowy Lootbox! Dzisiaj: " + (count + 1) + "/3.");
+        player.sendMessage("Zdobywasz Oktawowy Lootbox!");
     }
 
     private double miningChance(Material material) {
