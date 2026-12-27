@@ -342,8 +342,16 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
     }
 
     private double miningChance(Material material) {
-        if (material == Material.STONE || material == Material.DEEPSLATE) return 0.10;
-        return material.name().endsWith("_ORE") || material == Material.ANCIENT_DEBRIS ? 2.0 : 0;
+        return material.name().endsWith("_ORE") || material == Material.ANCIENT_DEBRIS ? 2.0 : 0.10;
+    }
+
+    private boolean harvestable(org.bukkit.block.Block block) {
+        return switch (block.getType()) {
+            case WHEAT, CARROTS, POTATOES, BEETROOTS, NETHER_WART, COCOA, TORCHFLOWER_CROP, PITCHER_CROP ->
+                block.getBlockData() instanceof org.bukkit.block.data.Ageable crop
+                    && crop.getAge() == crop.getMaximumAge();
+            default -> true;
+        };
     }
 
     private NamespacedKey blockKey(org.bukkit.block.Block block) {
@@ -351,7 +359,7 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
     }
 
     private void rememberArtificial(org.bukkit.block.Block block, Material material) {
-        if (miningChance(material) > 0) {
+        if (material.isSolid() || material.name().endsWith("_ORE")) {
             block.getChunk().getPersistentDataContainer().set(blockKey(block), PersistentDataType.BYTE, (byte) 1);
         }
     }
@@ -370,12 +378,12 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
     public void onMiningBreak(BlockBreakEvent event) {
         var block = event.getBlock();
         double chance = miningChance(block.getType());
-        if (chance == 0) return;
+
         var data = block.getChunk().getPersistentDataContainer();
         var key = blockKey(block);
         if (data.has(key, PersistentDataType.BYTE)) {
             data.remove(key);
-        } else {
+        } else if (harvestable(block)) {
             tryEarn(event.getPlayer(), chance);
         }
     }
