@@ -43,7 +43,17 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
 
     @Override public void onEnable() {
         saveDefaultConfig();
-        getConfig().options().copyDefaults(true);
+        var config = getConfig();
+        var defaults = config.getDefaults();
+        if (defaults != null) {
+            for (var entry : defaults.getValues(true).entrySet()) {
+                if (!(entry.getValue() instanceof org.bukkit.configuration.ConfigurationSection)
+                        && !config.contains(entry.getKey(), true)) {
+                    config.set(entry.getKey(), entry.getValue());
+                }
+            }
+        }
+        config.options().copyDefaults(true);
         token = new NamespacedKey(this, "box");
         pity = new NamespacedKey(this, "oktawowa/pity");
         try {
@@ -65,7 +75,15 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
         for (String id : root.getKeys(false)) {
             var cfg = root.getConfigurationSection(id);
             if (cfg == null || !id.matches("[a-z0-9_-]+")) throw new IllegalArgumentException("Niepoprawna skrzynka: " + id);
-            Payment payment = Payment.valueOf(cfg.getString("payment", "").toUpperCase(Locale.ROOT));
+            // The one-argument getter resolves defaults for boxes added by a plugin upgrade.
+            String configuredPayment = cfg.getString("payment");
+            Payment payment;
+            try {
+                payment = Payment.valueOf(Objects.toString(configuredPayment, "").strip().toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException ex) {
+                throw new IllegalArgumentException("boxes." + id + ".payment: oczekiwano token, item, levels albo free; jest: "
+                    + Objects.toString(configuredPayment, "(brak)"));
+            }
             Material material = payment == Payment.ITEM ? material(cfg.getString("cost-item")) : null;
             int cost = payment == Payment.ITEM || payment == Payment.LEVELS ? integer(cfg.get("cost"), 1, 2000) : 1;
             var rewards = new ArrayList<Reward>();

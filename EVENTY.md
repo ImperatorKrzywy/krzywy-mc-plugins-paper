@@ -94,7 +94,7 @@ Pierwsza trasa jest budowana automatycznie jako mała konstrukcja w dedykowanym 
 
 ## Oktawowe Lootboxy
 
-KrzywyLootboxes 1.2.3 rozdaje skrzynie w survivalu od 27 grudnia 2026 do
+KrzywyLootboxes 1.2.4 rozdaje skrzynie w survivalu od 27 grudnia 2026 do
 3 stycznia 2027 włącznie, według czasu Europe/Warsaw. Daty są w sekcji
 `oktawa` w konfiguracji pluginu. Zdobywanie skrzyń nie ma dziennego limitu. Szansa jest losowana osobno przy każdej kwalifikującej się akcji.
 
