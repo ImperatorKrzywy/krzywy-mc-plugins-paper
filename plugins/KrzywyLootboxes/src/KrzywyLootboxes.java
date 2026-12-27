@@ -4,7 +4,7 @@ import java.util.*;
 import java.time.*;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
-import org.bukkit.event.block.*;
+import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.player.PlayerFishEvent;
 import java.util.concurrent.ThreadLocalRandom;
@@ -345,47 +345,9 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
         return material.name().endsWith("_ORE") || material == Material.ANCIENT_DEBRIS ? 2.0 : 0.10;
     }
 
-    private boolean harvestable(org.bukkit.block.Block block) {
-        return switch (block.getType()) {
-            case WHEAT, CARROTS, POTATOES, BEETROOTS, NETHER_WART, COCOA, TORCHFLOWER_CROP, PITCHER_CROP ->
-                block.getBlockData() instanceof org.bukkit.block.data.Ageable crop
-                    && crop.getAge() == crop.getMaximumAge();
-            default -> true;
-        };
-    }
-
-    private NamespacedKey blockKey(org.bukkit.block.Block block) {
-        return new NamespacedKey(this, "oktawowa/blok/" + (block.getX() & 15) + "/" + block.getY() + "/" + (block.getZ() & 15));
-    }
-
-    private void rememberArtificial(org.bukkit.block.Block block, Material material) {
-        if (material.isSolid() || material.name().endsWith("_ORE")) {
-            block.getChunk().getPersistentDataContainer().set(blockKey(block), PersistentDataType.BYTE, (byte) 1);
-        }
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onMiningPlace(BlockPlaceEvent event) {
-        rememberArtificial(event.getBlockPlaced(), event.getBlockPlaced().getType());
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onMiningForm(BlockFormEvent event) {
-        rememberArtificial(event.getBlock(), event.getNewState().getType());
-    }
-
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onMiningBreak(BlockBreakEvent event) {
-        var block = event.getBlock();
-        double chance = miningChance(block.getType());
-
-        var data = block.getChunk().getPersistentDataContainer();
-        var key = blockKey(block);
-        if (data.has(key, PersistentDataType.BYTE)) {
-            data.remove(key);
-        } else if (harvestable(block)) {
-            tryEarn(event.getPlayer(), chance);
-        }
+        tryEarn(event.getPlayer(), miningChance(event.getBlock().getType()));
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

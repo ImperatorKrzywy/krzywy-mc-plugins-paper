@@ -94,19 +94,18 @@ Pierwsza trasa jest budowana automatycznie jako mała konstrukcja w dedykowanym 
 
 ## Oktawowe Lootboxy
 
-KrzywyLootboxes 1.2.2 rozdaje skrzynie w survivalu od 27 grudnia 2026 do
+KrzywyLootboxes 1.2.3 rozdaje skrzynie w survivalu od 27 grudnia 2026 do
 3 stycznia 2027 włącznie, według czasu Europe/Warsaw. Daty są w sekcji
 `oktawa` w konfiguracji pluginu. Zdobywanie skrzyń nie ma dziennego limitu. Szansa jest losowana osobno przy każdej kwalifikującej się akcji.
 
 | Aktywność | Szansa |
 |---|---:|
-| Niszczenie zwykłych bloków, w tym zbiór dojrzałych plonów | 0,10% |
+| Niszczenie zwykłych bloków przez gracza | 0,10% |
 | Ruda lub pradawne zgliszcza | 2% |
 | Udany połów | 4% |
 | Pokonanie wrogiego moba | 1% |
 
-Plugin oznacza obsługiwane bloki postawione i utworzone po jego włączeniu.
-Bloki istniejące wcześniej nie mają zapisanej historii pochodzenia.
+Liczą się także bloki postawione przez graczy, bruk z generatorów oraz niedojrzałe plony.
 
 Postaw skrzynię lub wpisz `/lootbox otworz oktawowa`, mając ją w ekwipunku.
 Otwarcie jest darmowe i działa po evencie. Specjalna nagroda z KrzywyItems
