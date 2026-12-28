@@ -18,7 +18,13 @@ import org.bukkit.entity.Projectile;
 import org.bukkit.event.*;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.player.PlayerBucketEmptyEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -70,6 +76,10 @@ final class PvpArena implements Listener {
     private final Map<UUID, Integer> wins = new HashMap<>();
     private World arenaWorld;
     private List<Location> spawns = List.of();
+    private List<EventWorld.Arena> generatedArenas = List.of();
+    private final Map<UUID, Location> lobbyReturns = new HashMap<>();
+    private World lobbyWorld;
+    private int nextArena;
     private List<ItemStack> kit = List.of();
     private int queueSeconds;
     private int winCoins;
@@ -113,6 +123,14 @@ final class PvpArena implements Listener {
         if (args.length == 0) {
             if (sender instanceof Player player) openMenu(player);
             else sender.sendMessage("Użycie: /event pvp <1v1|ffa|druzyny>");
+            return true;
+        }
+        if (args[0].equalsIgnoreCase("lobby") && sender instanceof Player player) {
+            enterLobby(player);
+            return true;
+        }
+        if (args[0].equalsIgnoreCase("wyjdz") && sender instanceof Player player) {
+            leaveLobby(player);
             return true;
         }
         if (args[0].equalsIgnoreCase("pvp")) {
@@ -161,6 +179,18 @@ final class PvpArena implements Listener {
             float yaw = (float) number(spawn.get("yaw"), 0);
             float pitch = (float) number(spawn.get("pitch"), 0);
             spawns.add(new Location(arenaWorld, x, y, z, yaw, pitch));
+        }
+        if (cfg.getBoolean("event-world.enabled", true)) {
+            try {
+                lobbyWorld = EventWorld.open(plugin);
+                if (arenaWorld == null || spawns.size() < 2) {
+                    arenaWorld = lobbyWorld;
+                    generatedArenas = EventWorld.arenas(lobbyWorld);
+                    spawns = generatedArenas.getFirst().spawns();
+                }
+            } catch (RuntimeException ex) {
+                plugin.getLogger().log(java.util.logging.Level.WARNING, "Nie udało się przygotować świata eventowego.", ex);
+            }
         }
         kit = new ArrayList<>();
         for (Map<?, ?> entry : cfg.getMapList("pvp.kit")) {
@@ -448,7 +478,9 @@ final class PvpArena implements Listener {
         if (!active.isEmpty() || queue.size() < mode.minimum) return;
         Match match = new Match(mode);
         List<UUID> selected = new ArrayList<>(queue);
-        int capacity = Math.min(selected.size(), spawns.size());
+        EventWorld.Arena arena = generatedArenas.isEmpty() ? null : generatedArenas.get(nextArena);
+        List<Location> matchSpawns = arena == null ? spawns : arena.spawns();
+        int capacity = Math.min(selected.size(), matchSpawns.size());
         if (mode == Mode.DUEL) capacity = Math.min(capacity, 2);
         if (mode == Mode.TEAMS) {
             capacity -= capacity % 2;
@@ -462,10 +494,15 @@ final class PvpArena implements Listener {
             if (player == null) continue;
             if (snapshots.containsKey(id)) restore(player);
             snapshot(player);
+            if (!player.teleport(matchSpawns.get(index))) {
+                snapshots.remove(id);
+                saveSnapshots();
+                player.sendMessage("Nie udało się wejść na arenę.");
+                continue;
+            }
             match.alive.add(id);
             match.teams.put(id, mode == Mode.TEAMS ? index % 2 : 0);
             playerMatch.put(id, match);
-            player.teleport(spawns.get(index % spawns.size()));
             player.setGameMode(GameMode.SURVIVAL);
             player.setHealth(player.getMaxHealth());
             player.setFoodLevel(20);
@@ -476,7 +513,8 @@ final class PvpArena implements Listener {
             player.getInventory().setArmorContents(null);
             player.getInventory().setItemInOffHand(null);
             for (ItemStack item : kit) player.getInventory().addItem(item.clone());
-            player.sendMessage(Component.text("Start! Tryb: " + mode.label, NamedTextColor.GOLD));
+            String arenaLabel = arena == null ? "" : " • " + arena.name();
+            player.sendMessage(Component.text("Start! Tryb: " + mode.label + arenaLabel, NamedTextColor.GOLD));
             if (mode == Mode.TEAMS)
                 player.sendMessage("Twoja drużyna: " + (match.teams.get(id) == 0 ? "Czerwona" : "Niebieska") + ".");
             index++;
@@ -492,6 +530,7 @@ final class PvpArena implements Listener {
             return;
         }
         active.put(mode, match);
+        if (arena != null) nextArena = (nextArena + 1) % generatedArenas.size();
         Bukkit.broadcast(Component.text("⚔ Arena PvP: startuje " + mode.label + "!", NamedTextColor.GOLD));
     }
 
@@ -654,12 +693,90 @@ final class PvpArena implements Listener {
         if (!playerMatch.containsKey(player.getUniqueId()) && isInsidePortal(event.getTo())
             && (System.currentTimeMillis() - portalCooldown.getOrDefault(player.getUniqueId(), 0L)) > 2000) {
             portalCooldown.put(player.getUniqueId(), System.currentTimeMillis());
-            plugin.openEventMenu(player);
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (!player.isOnline() || !isInsidePortal(player.getLocation())) return;
+                if (lobbyWorld == null) plugin.openEventMenu(player);
+                else enterLobby(player);
+            });
         }
         if (!playerMatch.containsKey(player.getUniqueId())) return;
         if (event.getTo().getWorld() != arenaWorld) {
             event.setCancelled(true);
             event.getPlayer().sendMessage("Podczas walki nie można opuszczać areny.");
+        }
+    }
+
+    void enterLobby(Player player) {
+        UUID id = player.getUniqueId();
+        if (lobbyWorld == null) {
+            player.sendMessage("Lobby eventowe jest niedostępne.");
+            return;
+        }
+        if (playerMatch.containsKey(id) || plugin.isParkourBusy(id)) {
+            player.sendMessage("Najpierw opuść mecz lub parkour.");
+            return;
+        }
+        Location from = player.getLocation();
+        if (from.getWorld() != lobbyWorld && player.teleport(EventWorld.lobby(lobbyWorld)))
+            lobbyReturns.put(id, from);
+        if (player.getWorld() == lobbyWorld) {
+            player.sendMessage("Lobby eventowe • wybierz PvP, parkour lub powrót na tabliczkach.");
+        }
+    }
+
+    private void leaveLobby(Player player) {
+        if (lobbyWorld == null || player.getWorld() != lobbyWorld) {
+            player.sendMessage("Ta komenda działa w lobby eventowym.");
+            return;
+        }
+        UUID id = player.getUniqueId();
+        if (playerMatch.containsKey(id)) {
+            player.sendMessage("Najpierw opuść mecz komendą /event opusc.");
+            return;
+        }
+        leave(player, "Wracasz z lobby eventowego.");
+        Location destination = lobbyReturns.getOrDefault(id, Bukkit.getWorlds().getFirst().getSpawnLocation());
+        portalCooldown.put(id, System.currentTimeMillis());
+        if (player.teleport(destination)) lobbyReturns.remove(id);
+    }
+
+    @EventHandler(ignoreCancelled = true) public void onLobbySign(PlayerInteractEvent event) {
+        Block block = event.getClickedBlock();
+        if (block == null || block.getWorld() != lobbyWorld
+            || event.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK
+            || event.getHand() != EquipmentSlot.HAND
+            || block.getType() != Material.SPRUCE_SIGN
+            || block.getY() != EventWorld.FLOOR + 1 || block.getZ() != -11) return;
+        event.setCancelled(true);
+        Player player = event.getPlayer();
+        switch (block.getX()) {
+            case -8 -> openMenu(player);
+            case 0 -> plugin.enterParkour(player);
+            case 8 -> leaveLobby(player);
+        }
+    }
+
+    @EventHandler public void onEventWorldBreak(BlockBreakEvent event) {
+        if (event.getBlock().getWorld() == lobbyWorld) event.setCancelled(true);
+    }
+
+    @EventHandler public void onEventWorldPlace(BlockPlaceEvent event) {
+        if (event.getBlock().getWorld() == lobbyWorld) event.setCancelled(true);
+    }
+
+    @EventHandler public void onEventWorldBucket(PlayerBucketEmptyEvent event) {
+        if (event.getBlock().getWorld() == lobbyWorld) event.setCancelled(true);
+    }
+
+    @EventHandler public void onEventWorldExplosion(EntityExplodeEvent event) {
+        if (event.getLocation().getWorld() == lobbyWorld) event.blockList().clear();
+    }
+
+    @EventHandler public void onLobbyDamage(EntityDamageEvent event) {
+        if (event.getEntity() instanceof Player player && player.getWorld() == lobbyWorld
+            && !playerMatch.containsKey(player.getUniqueId())) {
+            event.setCancelled(true);
+            if (player.getY() < EventWorld.FLOOR - 10) player.teleport(EventWorld.lobby(lobbyWorld));
         }
     }
 

@@ -47,7 +47,11 @@ presets:
   goraczka-zlota: {nazwa: Gorączka złota, czas: 15m, co: 4m, obszar: spawn, prezent: 6m, lup: kopalnia}
   blysk: {nazwa: Błyskawiczny zrzut, czas: 5m, co: 1m, obszar: spawn, prezent: 2m}
 
-# Arena PvP. Skopiuj/importuj mapę jako świat i wpisz jej nazwę oraz co najmniej dwa spawny.
+# Gotowe lobby i trzy areny powstają automatycznie przy pierwszym uruchomieniu.
+event-world:
+  enabled: true
+
+# Opcjonalnie wpisz własny świat i przynajmniej dwa spawny, by użyć własnej areny.
 pvp:
   entry-portal:
     # Plugin sam zbuduje wyróżniającą bramę przy spawnie w najbliższym bezpiecznym miejscu.

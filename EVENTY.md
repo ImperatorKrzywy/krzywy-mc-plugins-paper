@@ -60,6 +60,19 @@ Odtwarzanie kopii musi działać także po śmierci, wyjściu z serwera, restarc
 - Czy portal ma prowadzić prosto do lobby eventów czy je otwierać w miejscu?
 - Czy kopia EQ obejmuje także XP, efekty, zdrowie i punkty głodu?
 
+## Gotowe lobby i areny PvP
+
+Po wgraniu KrzywyEvents 1.4.0 i restarcie plugin tworzy świat `krzywy_eventy`.
+Wejdź przez bramę eventową przy spawnie lub użyj `/event lobby`. Tabliczki prowadzą
+do menu PvP, Parkouru dnia i wyjścia. Możesz też wyjść przez `/event wyjdz`;
+po restarcie wyjście prowadzi na spawn głównego świata.
+
+Trzy areny zmieniają się co rozpoczęty mecz. Twierdza Bazaltowa ma centralny
+bastion, Zatopiony Dziedziniec ma cztery filary, a Ruiny na Wydmach mają
+dwa równoległe mury. Każda arena ma osiem miejsc. Dołącz przez
+`/event pvp 1v1`, `/event pvp ffa` albo `/event pvp druzyny`.
+Jeśli skonfigurowano własną działającą arenę, plugin używa jej do meczów.
+
 ## Pierwszy tryb: arena PvP
 
 Pierwszym grywalnym typem ma być arena PvP. Będzie działać na osobnej mapie, z odizolowanym EQ i nagrodą przyznawaną po zakończeniu rundy na głównym serwerze. Obecne zrzuty na głównym świecie zostają bez zmian. Format wybierany przez gracza przy dołączaniu: 1v1, każdy na każdego (FFA) lub drużyny. Domyślna i pierwsza implementowana kolejka: 1v1; pozostałe tryby pozostają dostępne do wyboru.

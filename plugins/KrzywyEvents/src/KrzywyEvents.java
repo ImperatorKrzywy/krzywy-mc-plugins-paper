@@ -117,11 +117,16 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
         return true;
     }
 
+    void enterParkour(Player player) {
+        if (parkourEvent != null) parkourEvent.enter(player);
+    }
+
     boolean isPvpBusy(UUID id) { return pvpArena != null && pvpArena.isBusy(id); }
     boolean isParkourBusy(UUID id) { return parkourEvent != null && parkourEvent.isParticipating(id); }
 
     void openEventMenu(Player player) {
         Inventory menu = Bukkit.createInventory(null, 9, EVENT_MENU_TITLE);
+        menu.setItem(1, menuItem(Material.NETHER_STAR, "Lobby eventowe", "Przejdź do lobby PvP i parkouru"));
         menu.setItem(3, menuItem(Material.DIAMOND_SWORD, "Arena PvP", "Wybierz 1v1, FFA albo drużyny"));
         menu.setItem(5, menuItem(Material.FEATHER, "Parkour dnia", "Trasa zmienia się po dniu z ukończeniem"));
         player.openInventory(menu);
@@ -140,7 +145,10 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
         if (!(event.getWhoClicked() instanceof Player player) || !event.getView().title().equals(EVENT_MENU_TITLE)) return;
         event.setCancelled(true);
         if (event.getClickedInventory() != event.getView().getTopInventory()) return;
-        if (event.getRawSlot() == 3 && pvpArena != null) {
+        if (event.getRawSlot() == 1 && pvpArena != null) {
+            player.closeInventory();
+            pvpArena.enterLobby(player);
+        } else if (event.getRawSlot() == 3 && pvpArena != null) {
             player.closeInventory();
             pvpArena.openMenu(player);
         } else if (event.getRawSlot() == 5 && parkourEvent != null) {
