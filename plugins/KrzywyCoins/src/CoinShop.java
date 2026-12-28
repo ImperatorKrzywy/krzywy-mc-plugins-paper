@@ -238,6 +238,16 @@ final class CoinShop implements Listener, CommandExecutor {
         player.sendMessage("Stos czeka w /sklep odbior.");
     }
 
+    String enqueue(Player player, ItemStack item) {
+        String id = UUID.randomUUID().toString();
+        data.set(personal(player, "odbior." + id), item);
+        return id;
+    }
+
+    void removeDelivery(Player player, String id) {
+        data.set(personal(player, "odbior." + id), null);
+    }
+
     private void mailbox(Player player) {
         String path = personal(player, "odbior");
         List<String> shown = keys(path).stream().limit(PAGE_SIZE).toList();

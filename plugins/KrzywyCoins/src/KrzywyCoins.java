@@ -13,6 +13,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -38,6 +39,7 @@ public final class KrzywyCoins extends JavaPlugin implements Listener {
     private final Map<UUID, Long> lastActivity = new HashMap<>();
     private File dataFile;
     private CoinShop shop;
+    private DailyGacha dailyGacha;
     private ZoneId playtimeZone = ZoneId.of("Europe/Warsaw");
     private long inactivityMillis = 600_000L;
     private long lastSaveAt;
@@ -46,12 +48,16 @@ public final class KrzywyCoins extends JavaPlugin implements Listener {
         saveDefaultConfig();
         dataFile = new File(getDataFolder(), "monety.yml");
         shop = new CoinShop(this);
+        dailyGacha = new DailyGacha(this);
         loadData();
         configurePlaytime();
         Objects.requireNonNull(getCommand("monety")).setExecutor(this);
         for (String command : List.of("sklep", "plecak", "schowek"))
             Objects.requireNonNull(getCommand(command)).setExecutor(shop);
         getServer().getPluginManager().registerEvents(shop, this);
+        getServer().getPluginManager().registerEvents(dailyGacha, this);
+        for (String command : List.of("codzienna", "gacha"))
+            Objects.requireNonNull(getCommand(command)).setExecutor(dailyGacha);
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getScheduler().runTaskTimer(this, this::tickPlaytime, 20L, 20L);
         lastSaveAt = System.currentTimeMillis();
@@ -59,6 +65,7 @@ public final class KrzywyCoins extends JavaPlugin implements Listener {
 
     @Override public void onDisable() {
         if (shop != null) shop.closeAll();
+        if (dailyGacha != null) dailyGacha.closeAll();
         saveData();
     }
 
@@ -118,6 +125,7 @@ public final class KrzywyCoins extends JavaPlugin implements Listener {
             if (now - lastActivity.getOrDefault(id, now) > inactivityMillis) continue;
             stats.totalActiveSeconds++;
             stats.dailyActiveSeconds++;
+            dailyGacha.notifyReady(player, today, stats.dailyActiveSeconds);
             changed = true;
             changed |= checkPlaytimeRewards(player, stats, today);
         }
@@ -271,7 +279,7 @@ public final class KrzywyCoins extends JavaPlugin implements Listener {
             return true;
         }
 
-        sender.sendMessage("Komendy: /monety, /monety saldo [gracz], /monety top, /monety czas");
+        sender.sendMessage("Komendy: /monety, /monety saldo [gracz], /monety top, /monety czas, /codzienna, /gacha");
         if (isAdmin(sender))
             sender.sendMessage("Admin: /monety daj|zabierz|ustaw <gracz|UUID> <ilość> | /monety nagroda <gracz|UUID> <ilość> <id>");
         return true;
@@ -345,6 +353,7 @@ public final class KrzywyCoins extends JavaPlugin implements Listener {
             }
         }
         shop.load(data.getConfigurationSection("sklep"));
+        dailyGacha.load(data.getConfigurationSection("kalendarz"));
         paidAwards.addAll(data.getStringList("wyplacone-nagrody"));
         ConfigurationSection tracked = data.getConfigurationSection("czas-gry");
         if (tracked != null) for (String raw : tracked.getKeys(false)) {
@@ -366,6 +375,17 @@ public final class KrzywyCoins extends JavaPlugin implements Listener {
         }
     }
 
+    LocalDate today() { return LocalDate.now(playtimeZone); }
+
+    long activeToday(UUID id) {
+        Playtime stats = playtime.get(id);
+        return stats != null && today().equals(stats.day) ? stats.dailyActiveSeconds : 0;
+    }
+
+    String addGachaDelivery(Player player, ItemStack item) { return shop.enqueue(player, item); }
+
+    void removeGachaDelivery(Player player, String id) { shop.removeDelivery(player, id); }
+
     void setShopBalance(UUID player, long value) { balances.put(player, value); }
 
     boolean saveData() {
@@ -384,6 +404,7 @@ public final class KrzywyCoins extends JavaPlugin implements Listener {
             data.set(path + ".etap-dzis", stats.dailyStage);
         });
         if (shop != null) data.set("sklep", shop.data());
+        if (dailyGacha != null) dailyGacha.save(data.createSection("kalendarz"));
         File temp = new File(getDataFolder(), "monety.tmp");
         try {
             getDataFolder().mkdirs();

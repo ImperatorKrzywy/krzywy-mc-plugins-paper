@@ -1,5 +1,5 @@
 name: KrzywyCoins
-version: '1.2.0'
+version: '1.3.0'
 main: pl.krzywy.coins.KrzywyCoins
 api-version: '26.3'
 commands:
@@ -13,6 +13,12 @@ commands:
     description: Rozbudowywany plecak na przedmioty.
   schowek:
     description: Płatny, czasowy dostęp do schowka.
+  codzienna:
+    aliases: [daily, kalendarz]
+    description: Kalendarz nagród za aktywną grę.
+  gacha:
+    aliases: [losowanie]
+    description: Losowanie przedmiotów za bilety z kalendarza.
 permissions:
   krzywycoins.admin:
     default: op

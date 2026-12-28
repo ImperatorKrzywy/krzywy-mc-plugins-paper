@@ -31,3 +31,6 @@ sklep:
     holy_water: 110
     holy_water_random: 160
     grzegorz_florida: 225
+
+kalendarz:
+  aktywne-minuty: 20
