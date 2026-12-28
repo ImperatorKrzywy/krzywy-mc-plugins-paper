@@ -22,3 +22,19 @@ i wybierz `eventy-monety-panel`, aby wgrać eventy, monety i saldo na tablicy,
 Po udanym wdrożeniu uruchom Paper w panelu. Nowe pliki sprawdzane są
 przed podmianą, a poprzednie wersje JAR trafiają do katalogu kopii obok
 plugins/. Konfiguracje i dane pluginów są edytowane osobno.
+
+### Aktualizuj pluginy serwera
+
+W **Actions → Aktualizuj pluginy serwera** wpisz wersję Paper (domyślnie
+`26.3`). Uruchom podgląd z odznaczonym **Apply**. Akcja czyta JAR-y
+z `plugins/` i pokazuje dostępne aktualizacje. Własne pluginy pobiera
+z wydań tego repozytorium, a zewnętrzne z rozpoznanych projektów na Modrinth.
+Wydanie musi deklarować zgodność ze wskazaną wersją serwera. Nieznane źródła,
+nieporównywalne wersje i brakujące zależności wymagają ręcznej kontroli.
+Geyser i Floodgate zostają w obsłudze GeyserUpdatera.
+
+Żeby wgrać aktualizacje, zatrzymaj serwer i uruchom akcję z **Apply**.
+Workflow korzysta z istniejącego środowiska `minecraft` i tych samych
+sekretów SFTP. Sprawdza sumy kontrolne, a stare JAR-y zachowuje w katalogu
+`krzywy-plugin-backup-…` obok `plugins/`. Kopia zawiera pliki JAR,
+więc dla migracji danych pluginów zrób też backup w panelu hostingu.
