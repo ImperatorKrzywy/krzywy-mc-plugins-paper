@@ -9,7 +9,6 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.command.Command;
-import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -22,7 +21,7 @@ import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 
-final class CoinShop implements Listener, CommandExecutor {
+final class CoinShop implements Listener, org.bukkit.command.TabExecutor {
     private static final long[] UPGRADE_COST = {160, 360, 750, 1400, 2500, 4000};
     private static final long WINDOW = 5 * 60_000L;
     private static final long MAX_SESSION = 20 * 60_000L;
@@ -55,8 +54,27 @@ final class CoinShop implements Listener, CommandExecutor {
         return "gracze." + player.getUniqueId() + "." + field;
     }
 
+    @Override public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        List<String> options = args.length == 1 ? switch (command.getName()) {
+            case "sklep" -> List.of("sell", "claim");
+            case "plecak" -> List.of("upgrade");
+            default -> List.of();
+        } : List.of();
+
+        String prefix = args.length == 0 ? "" : args[args.length - 1].toLowerCase(java.util.Locale.ROOT);
+        return options.stream().filter(value -> value.toLowerCase(java.util.Locale.ROOT).startsWith(prefix)).toList();
+    }
+
     @Override public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
         if (!(sender instanceof Player player)) return true;
+        args = args.clone();
+        if (args.length > 0) args[0] = switch (args[0].toLowerCase(java.util.Locale.ROOT)) {
+            case "sell" -> "wystaw";
+            case "claim" -> "odbior";
+            case "upgrade" -> "powieksz";
+            default -> args[0];
+        };
+
         try {
             switch (cmd.getName()) {
                 case "sklep" -> {

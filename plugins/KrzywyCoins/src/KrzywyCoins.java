@@ -187,7 +187,33 @@ public final class KrzywyCoins extends JavaPlugin implements Listener {
         saveData();
     }
 
+    @Override public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        List<String> choices = new ArrayList<>();
+        boolean admin = sender.hasPermission("krzywycoins.admin");
+        if (args.length == 1) {
+            choices.addAll(List.of("balance", "top", "playtime", "help"));
+            if (admin) choices.addAll(List.of("add", "take", "set", "reward"));
+        } else if (args.length == 2 && (Set.of("balance", "saldo").contains(args[0].toLowerCase(Locale.ROOT))
+            || admin && Set.of("add", "take", "set", "reward", "daj", "zabierz", "ustaw", "nagroda")
+                .contains(args[0].toLowerCase(Locale.ROOT)))) {
+            choices.addAll(names.values().stream().distinct().sorted(String.CASE_INSENSITIVE_ORDER).toList());
+        }
+
+        String prefix = args.length == 0 ? "" : args[args.length - 1].toLowerCase(java.util.Locale.ROOT);
+        return choices.stream().filter(value -> value.toLowerCase(java.util.Locale.ROOT).startsWith(prefix)).toList();
+    }
+
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        args = args.clone();
+        if (args.length > 0) args[0] = switch (args[0].toLowerCase(java.util.Locale.ROOT)) {
+            case "balance" -> "saldo";
+            case "playtime" -> "czas";
+            case "add" -> "daj";
+            case "take" -> "zabierz";
+            case "set" -> "ustaw";
+            case "reward" -> "nagroda";
+            default -> args[0];
+        };
         try {
         if (args.length == 0 || args.length == 1 && args[0].equalsIgnoreCase("saldo")) {
             if (!(sender instanceof Player player)) {
@@ -279,9 +305,9 @@ public final class KrzywyCoins extends JavaPlugin implements Listener {
             return true;
         }
 
-        sender.sendMessage("Komendy: /monety, /monety saldo [gracz], /monety top, /monety czas, /codzienna, /gacha");
+        sender.sendMessage("Komendy: /monety, /coins balance [player], /coins top, /coins playtime, /daily, /gacha");
         if (isAdmin(sender))
-            sender.sendMessage("Admin: /monety daj|zabierz|ustaw <gracz|UUID> <ilość> | /monety nagroda <gracz|UUID> <ilość> <id>");
+            sender.sendMessage("Admin: /coins add|take|set <player|UUID> <amount> | /coins reward <player|UUID> <amount> <id>");
         return true;
         } catch (IllegalArgumentException | ArithmeticException ex) {
             sender.sendMessage(ex.getMessage());

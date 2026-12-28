@@ -283,15 +283,31 @@ public final class KrzywyScoreboard extends JavaPlugin implements Listener {
         return (minutes / 60) + " h " + (minutes % 60) + " min";
     }
 
+    @Override public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (args.length != 1) return List.of();
+        List<String> choices = command.getName().equals("krscoreboard")
+            ? Bukkit.getOnlinePlayers().stream().map(Player::getName).toList()
+            : List.of("playtime", "deaths", "mobs", "pvp");
+
+        String prefix = args.length == 0 ? "" : args[args.length - 1].toLowerCase(java.util.Locale.ROOT);
+        return choices.stream().filter(value -> value.toLowerCase(java.util.Locale.ROOT).startsWith(prefix)).toList();
+    }
+
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        String categoryArg = args.length == 0 ? "czas" : switch (args[0].toLowerCase(java.util.Locale.ROOT)) {
+            case "playtime" -> "czas";
+            case "deaths" -> "smierci";
+            case "mobs" -> "moby";
+            default -> args[0].toLowerCase(java.util.Locale.ROOT);
+        };
         if (command.getName().equals("kranking")) {
             if (!(sender instanceof Player player) || args.length != 1) {
                 return false;
             }
             RankingCategory category;
             try {
-                category = RankingCategory.valueOf(args[0].toUpperCase(java.util.Locale.ROOT));
+                category = RankingCategory.valueOf(categoryArg.toUpperCase(java.util.Locale.ROOT));
             } catch (IllegalArgumentException ex) {
                 return false;
             }
@@ -310,7 +326,7 @@ public final class KrzywyScoreboard extends JavaPlugin implements Listener {
             if (args.length > 1) {
                 return false;
             }
-            String category = args.length == 0 ? "czas" : args[0].toLowerCase(java.util.Locale.ROOT);
+            String category = categoryArg;
             Statistic statistic = switch (category) {
                 case "czas" -> Statistic.PLAY_ONE_MINUTE;
                 case "smierci" -> Statistic.DEATHS;

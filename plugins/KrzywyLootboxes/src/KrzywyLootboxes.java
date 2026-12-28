@@ -200,7 +200,35 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
         throw new IllegalArgumentException("Oczekiwano liczby całkowitej " + min + "–" + max + ", jest: " + value);
     }
 
+    @Override public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        List<String> choices = new ArrayList<>();
+        boolean give = sender.hasPermission("krzywylootboxes.give");
+        String action = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
+        if (args.length == 1) {
+            choices.addAll(List.of("open", "storage", "store", "month", "oktawa", "help"));
+            if (give) choices.add("give");
+        } else if (args.length == 2 && Set.of("open", "otworz").contains(action)
+            || args.length == 3 && give && Set.of("give", "daj").contains(action)) {
+            choices.addAll(boxes.keySet());
+        } else if (args.length == 2 && give && Set.of("give", "daj").contains(action)) {
+            Bukkit.getOnlinePlayers().forEach(player -> choices.add(player.getName()));
+        }
+
+        String prefix = args.length == 0 ? "" : args[args.length - 1].toLowerCase(java.util.Locale.ROOT);
+        return choices.stream().filter(value -> value.toLowerCase(java.util.Locale.ROOT).startsWith(prefix)).toList();
+    }
+
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        args = args.clone();
+        if (args.length > 0) args[0] = switch (args[0].toLowerCase(java.util.Locale.ROOT)) {
+            case "open" -> "otworz";
+            case "storage" -> "schowek";
+            case "store" -> "schowaj";
+            case "month" -> "miesiac";
+            case "help" -> "pomoc";
+            case "give" -> "daj";
+            default -> args[0];
+        };
         if ((args.length == 0 || args.length == 1 && args[0].equalsIgnoreCase("schowek"))
             && sender instanceof Player player) {
             wallet(player);

@@ -11,7 +11,6 @@ import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.command.Command;
-import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
@@ -23,7 +22,7 @@ import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 
-final class DailyGacha implements CommandExecutor, Listener {
+final class DailyGacha implements org.bukkit.command.TabExecutor, Listener {
     private static final long[] COINS = {15, 20, 25, 30, 40, 50, 75};
     private static final int PITY = 10;
     private static final int RARE_PERCENT = 5;
@@ -84,8 +83,13 @@ final class DailyGacha implements CommandExecutor, Listener {
 
     private Progress state(Player player) { return progress.getOrDefault(player.getUniqueId(), Progress.EMPTY); }
 
+    @Override public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        return List.of();
+    }
+
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) return true;
+
         menu(player, command.getName().equals("codzienna"));
         return true;
     }

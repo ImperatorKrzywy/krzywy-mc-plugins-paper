@@ -66,7 +66,60 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
         finish(false);
     }
 
+    @Override public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        List<String> choices = new ArrayList<>();
+        boolean admin = sender.hasPermission("krzywyevents.admin");
+        if (command.getName().equals("serwerpomoc")) {
+            if (args.length == 1) {
+                choices.addAll(List.of("events", "lootboxes", "coins", "stats"));
+                if (admin || sender.hasPermission("krzywycoins.admin") || sender.hasPermission("krzywyitems.give")
+                    || sender.hasPermission("krzywylootboxes.give")) choices.add("admin");
+            }
+        } else if (args.length == 1) {
+            choices.addAll(List.of("help", "lobby", "pvp", "watch", "parkour", "maze", "leave", "exit"));
+            if (admin) choices.addAll(List.of("start", "status", "stop"));
+        } else if (args.length == 2 && args[0].equalsIgnoreCase("pvp")) {
+            choices.addAll(List.of("1v1", "ffa", "teams"));
+        } else if (args.length == 2 && matches(args[0], "maze", "labirynt")) {
+            choices.addAll(List.of("1", "2", "3"));
+        } else if (args.length >= 2 && args[0].equalsIgnoreCase("start") && admin) {
+            if (args.length == 2) {
+                choices.addAll(List.of("random", "drops"));
+                var presets = getConfig().getConfigurationSection("presets");
+                if (presets != null) choices.addAll(presets.getKeys(false));
+            } else if (matches(args[1], "drops", "zrzuty")) {
+                String current = args[args.length - 1];
+                for (int i = 2; i < args.length - 1; i++)
+                    if (args[i].startsWith("name:") || args[i].startsWith("nazwa:")) return List.of();
+                if (current.startsWith("area:") || current.startsWith("loot:")) {
+                    boolean area = current.startsWith("area:");
+                    var section = getConfig().getConfigurationSection(area ? "areas" : "pools");
+                    if (section != null) section.getKeys(false).forEach(id -> choices.add((area ? "area:" : "loot:") + id));
+                } else {
+                    choices.addAll(List.of("duration:30m", "interval:5m", "area:spawn", "loot:domyslny",
+                        "chest:remove", "chest:keep", "chest:10m", "name:"));
+                }
+            }
+        }
+
+        String prefix = args.length == 0 ? "" : args[args.length - 1].toLowerCase(java.util.Locale.ROOT);
+        return choices.stream().filter(value -> value.toLowerCase(java.util.Locale.ROOT).startsWith(prefix)).toList();
+    }
+
+    private boolean matches(String value, String first, String second) {
+        return value.equalsIgnoreCase(first) || value.equalsIgnoreCase(second);
+    }
+
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        args = args.clone();
+        if (args.length > 0) args[0] = switch (args[0].toLowerCase(java.util.Locale.ROOT)) {
+            case "help" -> "pomoc";
+            case "watch" -> "ogladaj";
+            case "maze" -> "labirynt";
+            case "leave" -> "opusc";
+            case "exit" -> "wyjdz";
+            default -> args[0];
+        };
         if (command.getName().equals("serwerpomoc")) {
             ServerHelp.send(sender, args.length == 0 ? "" : args[0]);
             return true;
@@ -90,10 +143,10 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
                 sender.sendMessage(active == null ? "Żaden event nie trwa."
                     : active.name + " — pozostało " + Math.max(0, (active.end - System.currentTimeMillis() + 999) / 1000) + " s.");
             } else if (args.length == 2 && args[0].equalsIgnoreCase("start")
-                && !args[1].equalsIgnoreCase("zrzuty")) {
+                && !matches(args[1], "drops", "zrzuty")) {
                 reloadConfig();
                 String id = args[1].toLowerCase(Locale.ROOT);
-                if (id.equals("losowy")) {
+                if (matches(id, "random", "losowy")) {
                     var presets = getConfig().getConfigurationSection("presets");
                     if (presets == null || presets.getKeys(false).isEmpty())
                         throw new IllegalArgumentException("Brak scenariuszy do losowania.");
@@ -104,7 +157,7 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
                 Map<String, String> options = new HashMap<>();
                 for (String key : preset.getKeys(false)) options.put(key, preset.getString(key));
                 start(options);
-            } else if (args.length >= 2 && args[0].equalsIgnoreCase("start") && args[1].equalsIgnoreCase("zrzuty")) {
+            } else if (args.length >= 2 && args[0].equalsIgnoreCase("start") && matches(args[1], "drops", "zrzuty")) {
                 start(parse(String.join(" ", Arrays.copyOfRange(args, 2, args.length))));
             } else {
                 sender.sendMessage("── KrzywyEvents ──");
@@ -132,7 +185,7 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
         String line = event.getMessage().substring(1).toLowerCase(Locale.ROOT);
         String label = line.split("\\s+", 2)[0];
         String root = label.substring(label.lastIndexOf(':') + 1);
-        if (Set.of("sklep", "shop", "plecak", "schowek", "lootbox", "lootboxy").contains(root)) {
+        if (Set.of("sklep", "shop", "plecak", "backpack", "schowek", "storage", "lootbox", "lootboxy").contains(root)) {
             event.setCancelled(true);
             event.getPlayer().sendMessage("Najpierw opuść rozgrywkę przez /event opusc.");
         }
@@ -183,7 +236,7 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
     }
 
     private Map<String, String> parse(String input) {
-        var matcher = java.util.regex.Pattern.compile("(?:^|\\s+)(czas|co|obszar|prezent|lup|nazwa):").matcher(input);
+        var matcher = java.util.regex.Pattern.compile("(?:^|\\s+)(czas|co|obszar|prezent|lup|nazwa|duration|interval|area|chest|loot|name):").matcher(input);
         Map<String, String> options = new HashMap<>();
         String key = null;
         int from = 0;
@@ -191,13 +244,26 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
             if (key == null && matcher.start() != 0) throw new IllegalArgumentException(USAGE);
             if (key != null && options.putIfAbsent(key, input.substring(from, matcher.start()).strip()) != null)
                 throw new IllegalArgumentException("Powtórzony parametr " + key);
-            key = matcher.group(1);
+            key = switch (matcher.group(1)) {
+                case "duration" -> "czas";
+                case "interval" -> "co";
+                case "area" -> "obszar";
+                case "chest" -> "prezent";
+                case "loot" -> "lup";
+                case "name" -> "nazwa";
+                default -> matcher.group(1);
+            };
             from = matcher.end();
             // The name is free text and, when present, ends the command.
             if (key.equals("nazwa")) break;
         }
         if (key != null && options.putIfAbsent(key, input.substring(from).strip()) != null)
             throw new IllegalArgumentException("Powtórzony parametr " + key);
+        options.computeIfPresent("prezent", (keyName, value) -> switch (value) {
+            case "remove" -> "usun";
+            case "keep" -> "zostaw";
+            default -> value;
+        });
         return options;
     }
 

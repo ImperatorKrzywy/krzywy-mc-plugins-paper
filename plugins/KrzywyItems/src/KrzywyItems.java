@@ -152,6 +152,21 @@ public final class KrzywyItems extends JavaPlugin implements Listener {
         throw new IllegalArgumentException(name + " musi być liczbą całkowitą z zakresu " + min + "–" + max);
     }
 
+    @Override public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (!sender.hasPermission("krzywyitems.give")) return List.of();
+        List<String> choices = switch (args.length) {
+            case 1 -> List.of("give");
+            case 2 -> args[0].equalsIgnoreCase("give")
+                ? Bukkit.getOnlinePlayers().stream().map(Player::getName).toList() : List.of();
+            case 3 -> args[0].equalsIgnoreCase("give")
+                ? List.of("holy_water", "holy_water_random", "kremowka", "grzegorz_florida") : List.of();
+            default -> List.of();
+        };
+
+        String prefix = args.length == 0 ? "" : args[args.length - 1].toLowerCase(java.util.Locale.ROOT);
+        return choices.stream().filter(value -> value.toLowerCase(java.util.Locale.ROOT).startsWith(prefix)).toList();
+    }
+
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if ((args.length != 3 && args.length != 4)

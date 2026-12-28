@@ -10,47 +10,49 @@ import org.bukkit.command.ConsoleCommandSender;
 final class ServerHelp {
     static void send(CommandSender sender, String section) {
         switch (section.toLowerCase(Locale.ROOT)) {
-            case "eventy" -> {
+            case "eventy", "events" -> {
                 title(sender, "Eventy");
                 line(sender, "/event", "menu wydarzeń");
                 line(sender, "/event lobby", "lobby i monument lootboxów");
-                line(sender, "/event pvp <1v1|ffa|druzyny>", "dołącz do kolejki");
-                line(sender, "/event ogladaj", "wejdź na widownię trwającej walki");
+                line(sender, "/event pvp <1v1|ffa|teams>", "dołącz do kolejki");
+                line(sender, "/event watch", "wejdź na widownię trwającej walki");
                 line(sender, "/event parkour", "Parkour dnia");
-                line(sender, "/event labirynt [1|2|3]", "wybierz labirynt lub wylosuj mapę");
-                line(sender, "/event opusc", "opuść kolejkę, mecz lub parkour");
-                line(sender, "/event wyjdz", "wróć ze świata eventowego");
+                line(sender, "/event maze [1|2|3]", "wybierz labirynt lub wylosuj mapę");
+                line(sender, "/event leave", "opuść kolejkę, mecz lub parkour");
+                line(sender, "/event exit", "wróć ze świata eventowego");
             }
-            case "lootboxy" -> {
+            case "lootboxy", "lootboxes" -> {
                 title(sender, "Lootboxy");
                 line(sender, "/lootbox", "osobny schowek i otwieranie");
-                line(sender, "/lootbox otworz <typ>", "otwórz jedną skrzynkę");
-                line(sender, "/lootbox schowaj", "przenieś trzymane fizyczne skrzynki do schowka");
-                line(sender, "/lootbox miesiac", "aktywność oraz postęp w tym miesiącu");
+                line(sender, "/lootbox open <typ>", "otwórz jedną skrzynkę");
+                line(sender, "/lootbox store", "przenieś trzymane fizyczne skrzynki do schowka");
+                line(sender, "/lootbox month", "aktywność oraz postęp w tym miesiącu");
                 line(sender, "/lootbox oktawa", "termin i licznik gwarancji nagrody");
             }
-            case "monety" -> {
+            case "monety", "coins" -> {
                 title(sender, "Monety i sklep");
-                line(sender, "/monety [saldo|top|czas]", "saldo, ranking lub czas aktywnej gry");
-                line(sender, "/sklep", "rynek graczy i zakup jednej sztuki w oficjalnym sklepie");
-                line(sender, "/sklep wystaw <cena>", "wystaw cały stos trzymany w głównej ręce");
-                line(sender, "/sklep odbior", "odbierz kupione i wycofane przedmioty");
-                line(sender, "/plecak [powieksz]", "otwórz plecak lub kup kolejne 9 miejsc");
-                line(sender, "/schowek", "płatny dostęp do 27 miejsc z ruchomym oknem 5 min do 20 min");
+                line(sender, "/coins [balance|top|playtime]", "saldo, ranking lub czas aktywnej gry");
+                line(sender, "/shop", "rynek graczy i zakup jednej sztuki w oficjalnym sklepie");
+                line(sender, "/shop sell <cena>", "wystaw cały stos trzymany w głównej ręce");
+                line(sender, "/shop claim", "odbierz kupione i wycofane przedmioty");
+                line(sender, "/backpack [upgrade]", "otwórz plecak lub kup kolejne 9 miejsc");
+                line(sender, "/daily", "kalendarz nagród za aktywną grę");
+                line(sender, "/gacha", "losowanie przedmiotów za bilety z kalendarza");
+                line(sender, "/storage", "płatny dostęp do 27 miejsc z ruchomym oknem 5 min do 20 min");
             }
-            case "statystyki" -> {
+            case "statystyki", "stats" -> {
                 title(sender, "Statystyki");
                 line(sender, "/krscoreboard [nick]", "przełącz panel albo podejrzyj profil");
-                line(sender, "/krtop [czas|smierci|moby|pvp]", "zobacz ranking");
-                line(sender, "/kranking <czas|smierci|moby|pvp>", "przełącz ranking w panelu");
+                line(sender, "/krtop [playtime|deaths|mobs|pvp]", "zobacz ranking");
+                line(sender, "/kranking <playtime|deaths|mobs|pvp>", "przełącz ranking w panelu");
             }
             case "admin" -> admin(sender, true);
             default -> {
                 title(sender, "Pomoc serwera");
-                link(sender, "eventy", "Lobby, PvP, parkour i labirynty");
-                link(sender, "lootboxy", "Schowek, otwieranie i kalendarz");
-                link(sender, "monety", "Rynek, plecak, schowek i monety");
-                link(sender, "statystyki", "Panel gracza i rankingi");
+                link(sender, "events", "Lobby, PvP, parkour i labirynty");
+                link(sender, "lootboxes", "Schowek, otwieranie i kalendarz");
+                link(sender, "coins", "Rynek, plecak, schowek i monety");
+                link(sender, "stats", "Panel gracza i rankingi");
                 if (admin(sender, false)) link(sender, "admin", "Zarządzanie eventami, nagrodami i saldami");
             }
         }
@@ -69,16 +71,16 @@ final class ServerHelp {
         if (!show) return true;
         title(sender, "Administracja");
         if (events) {
-            line(sender, "/event start <scenariusz|losowy>", "uruchom zrzuty; np. mikolajki, zaopatrzenie, goraczka-zlota, blysk");
-            line(sender, "/event start zrzuty czas:30m co:5m obszar:spawn", "własny zrzut. Możesz dopisać lup:<pula>, prezent:usun|zostaw|10m i nazwa:<tekst>");
+            line(sender, "/event start <scenariusz|random>", "uruchom zrzuty; np. mikolajki, zaopatrzenie, goraczka-zlota, blysk");
+            line(sender, "/event start drops duration:30m interval:5m area:spawn", "własny zrzut. Możesz dopisać loot:<pula>, chest:remove|keep|10m i name:<tekst>");
             line(sender, "/event status", "sprawdź aktywny zrzut");
             line(sender, "/event stop", "zakończ zrzut");
         }
         if (coins) {
-            line(sender, "/monety daj|zabierz|ustaw <gracz> <ilosc>", "zmień saldo");
-            line(sender, "/monety nagroda <gracz> <ilosc> <id>", "przyznaj monetową nagrodę raz dla danego gracza i ID");
+            line(sender, "/coins add|take|set <gracz> <ilosc>", "zmień saldo");
+            line(sender, "/coins reward <gracz> <ilosc> <id>", "przyznaj monetową nagrodę raz dla danego gracza i ID");
         }
-        if (boxes) line(sender, "/lootbox daj <gracz> <typ> [ilosc]", "wydaj skrzynki do schowka gracza online");
+        if (boxes) line(sender, "/lootbox give <gracz> <typ> [ilosc]", "wydaj skrzynki do schowka gracza online");
         if (items) {
             line(sender, "/krzywyitems give <gracz> <id> [ilosc]", "wydaj specjalny przedmiot");
             sender.sendMessage("ID przedmiotów: holy_water, holy_water_random, kremowka, grzegorz_florida");
@@ -97,8 +99,8 @@ final class ServerHelp {
     }
 
     private static void link(CommandSender sender, String section, String detail) {
-        sender.sendMessage(Component.text("/serwerpomoc " + section, NamedTextColor.AQUA)
-            .clickEvent(ClickEvent.runCommand("/serwerpomoc " + section))
+        sender.sendMessage(Component.text("/serverhelp " + section, NamedTextColor.AQUA)
+            .clickEvent(ClickEvent.runCommand("/serverhelp " + section))
             .append(Component.text("  " + detail, NamedTextColor.GRAY)));
     }
 }

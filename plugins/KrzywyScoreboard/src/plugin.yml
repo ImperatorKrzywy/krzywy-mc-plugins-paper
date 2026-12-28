@@ -1,5 +1,5 @@
 name: KrzywyScoreboard
-version: '1.2.1'
+version: '1.2.2'
 main: com.imperatorkrzywy.scoreboard.KrzywyScoreboard
 api-version: '1.21'
 softdepend: [KrzywyCoins]
@@ -8,11 +8,12 @@ commands:
   krscoreboard:
     description: Pokaż lub ukryj statystyki.
     usage: /krscoreboard [nick]
-    aliases: [scoreboard]
+    aliases: [scoreboard, krstats]
   krtop:
     description: Pokaż ranking graczy.
-    usage: /krtop [czas|smierci|moby|pvp]
+    usage: /krtop [playtime|deaths|mobs|pvp]
     aliases: [top]
   kranking:
+    aliases: [krranking]
     description: Wybierz kategorię rankingu w bocznym panelu.
-    usage: /kranking <czas|smierci|moby|pvp>
+    usage: /kranking <playtime|deaths|mobs|pvp>
