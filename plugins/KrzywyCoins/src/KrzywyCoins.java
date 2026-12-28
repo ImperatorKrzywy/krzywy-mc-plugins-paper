@@ -37,6 +37,7 @@ public final class KrzywyCoins extends JavaPlugin implements Listener {
     private final Map<UUID, Playtime> playtime = new HashMap<>();
     private final Map<UUID, Long> lastActivity = new HashMap<>();
     private File dataFile;
+    private CoinShop shop;
     private ZoneId playtimeZone = ZoneId.of("Europe/Warsaw");
     private long inactivityMillis = 600_000L;
     private long lastSaveAt;
@@ -44,15 +45,20 @@ public final class KrzywyCoins extends JavaPlugin implements Listener {
     @Override public void onEnable() {
         saveDefaultConfig();
         dataFile = new File(getDataFolder(), "monety.yml");
+        shop = new CoinShop(this);
         loadData();
         configurePlaytime();
         Objects.requireNonNull(getCommand("monety")).setExecutor(this);
+        for (String command : List.of("sklep", "plecak", "schowek"))
+            Objects.requireNonNull(getCommand(command)).setExecutor(shop);
+        getServer().getPluginManager().registerEvents(shop, this);
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getScheduler().runTaskTimer(this, this::tickPlaytime, 20L, 20L);
         lastSaveAt = System.currentTimeMillis();
     }
 
     @Override public void onDisable() {
+        if (shop != null) shop.closeAll();
         saveData();
     }
 
@@ -338,6 +344,7 @@ public final class KrzywyCoins extends JavaPlugin implements Listener {
                 getLogger().warning("Pominięto nieprawidłowy UUID w danych: " + raw);
             }
         }
+        shop.load(data.getConfigurationSection("sklep"));
         paidAwards.addAll(data.getStringList("wyplacone-nagrody"));
         ConfigurationSection tracked = data.getConfigurationSection("czas-gry");
         if (tracked != null) for (String raw : tracked.getKeys(false)) {
@@ -359,7 +366,9 @@ public final class KrzywyCoins extends JavaPlugin implements Listener {
         }
     }
 
-    private void saveData() {
+    void setShopBalance(UUID player, long value) { balances.put(player, value); }
+
+    boolean saveData() {
         YamlConfiguration data = new YamlConfiguration();
         balances.forEach((id, balance) -> {
             data.set("gracze." + id + ".saldo", balance);
@@ -374,14 +383,17 @@ public final class KrzywyCoins extends JavaPlugin implements Listener {
             data.set(path + ".etap-lacznie", stats.lifetimeStage);
             data.set(path + ".etap-dzis", stats.dailyStage);
         });
+        if (shop != null) data.set("sklep", shop.data());
         File temp = new File(getDataFolder(), "monety.tmp");
         try {
             getDataFolder().mkdirs();
             data.save(temp);
             Files.move(temp.toPath(), dataFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
             lastSaveAt = System.currentTimeMillis();
+            return true;
         } catch (IOException ex) {
             getLogger().severe("Nie można zapisać sald monet: " + ex.getMessage());
+            return false;
         }
     }
 }

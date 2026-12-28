@@ -36,6 +36,96 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
     private static final ZoneId WARSAW = ZoneId.of("Europe/Warsaw");
     private static final List<String> SPECIAL = List.of("kremowka", "holy_water", "holy_water_random", "grzegorz_florida");
 
+    private final Map<UUID, org.bukkit.inventory.Inventory> displays = new HashMap<>();
+
+    private NamespacedKey walletKey(String id) { return new NamespacedKey(this, "wallet/" + id); }
+
+    private int count(Player player, String id) {
+        return player.getPersistentDataContainer().getOrDefault(walletKey(id), PersistentDataType.INTEGER, 0);
+    }
+
+    private void credit(Player player, String id, int amount) {
+        player.getPersistentDataContainer().set(walletKey(id), PersistentDataType.INTEGER,
+            Math.addExact(count(player, id), amount));
+    }
+
+    private void wallet(Player player) {
+        var menu = Bukkit.createInventory(null, 27, Component.text("Schowek lootboxów"));
+        int slot = 0;
+        for (String id : boxes.keySet()) {
+            if (slot >= menu.getSize()) break;
+            ItemStack icon = token(id, Math.clamp(count(player, id), 1, 64));
+            var meta = icon.getItemMeta();
+            meta.lore(List.of(Component.text("W schowku: " + count(player, id)),
+                Component.text("Kliknij, aby otworzyć • " + box(id).price())));
+            icon.setItemMeta(meta);
+            menu.setItem(slot++, icon);
+        }
+        player.openInventory(menu);
+        displays.put(player.getUniqueId(), menu);
+    }
+
+    @EventHandler public void onDisplayClick(org.bukkit.event.inventory.InventoryClickEvent event) {
+        if (!(event.getWhoClicked() instanceof Player player)
+            || displays.get(player.getUniqueId()) != event.getView().getTopInventory()) return;
+        event.setCancelled(true);
+        if (!event.getView().title().equals(Component.text("Schowek lootboxów"))
+            || event.getClickedInventory() != event.getView().getTopInventory()
+            || !hasToken(event.getCurrentItem(), null) || !event.getClick().isLeftClick()) return;
+        String id = tokenId(event.getCurrentItem());
+        Bukkit.getScheduler().runTask(this, () -> {
+            if (player.getOpenInventory().getTopInventory() != event.getView().getTopInventory()) return;
+            try { open(player, id); }
+            catch (IllegalArgumentException ex) { player.sendMessage(ex.getMessage()); }
+        });
+    }
+
+    @EventHandler public void onDisplayDrag(org.bukkit.event.inventory.InventoryDragEvent event) {
+        if (displays.get(event.getWhoClicked().getUniqueId()) == event.getView().getTopInventory())
+            event.setCancelled(true);
+    }
+
+    @EventHandler public void onDisplayClose(org.bukkit.event.inventory.InventoryCloseEvent event) {
+        displays.remove(event.getPlayer().getUniqueId(), event.getInventory());
+    }
+
+    @Override public void onDisable() {
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (displays.get(player.getUniqueId()) == player.getOpenInventory().getTopInventory())
+                player.closeInventory();
+        }
+    }
+
+    private void showRoll(Player player, String id, List<ItemStack> results, Box box) {
+        if (results.isEmpty()) return;
+        ItemStack[] first = results.stream().limit(36).toArray(ItemStack[]::new);
+        var menu = Bukkit.createInventory(null, 36, Component.text(name(id)));
+        player.openInventory(menu);
+        displays.put(player.getUniqueId(), menu);
+        var scheduler = Bukkit.getScheduler();
+        for (int step = 0; step < 8; step++) {
+            scheduler.runTaskLater(this, () -> {
+                if (displays.get(player.getUniqueId()) != menu) return;
+                for (int i = 0; i < Math.min(first.length, menu.getSize()); i++) {
+                    var random = ThreadLocalRandom.current();
+                    menu.setItem((13 + i) % menu.getSize(), box.rewards.get(random.nextInt(box.rewards.size())).item.clone());
+                }
+            }, step * 4L + 1);
+        }
+        scheduler.runTaskLater(this, () -> {
+            if (displays.get(player.getUniqueId()) != menu) return;
+            menu.clear();
+            for (int i = 0; i < first.length; i++) menu.setItem((13 + i) % menu.getSize(), first[i]);
+            player.playSound(player.getLocation(), org.bukkit.Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.4f);
+        }, 36L);
+    }
+
+    private ItemStack resultIcon(Material material, String display) {
+        ItemStack item = new ItemStack(material);
+        item.editMeta(meta -> meta.displayName(Component.text(display)));
+        return item;
+    }
+
     private NamespacedKey token;
     private NamespacedKey pity;
     private LocalDate eventStart;
@@ -111,7 +201,12 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
     }
 
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (args.length == 0) {
+        if ((args.length == 0 || args.length == 1 && args[0].equalsIgnoreCase("schowek"))
+            && sender instanceof Player player) {
+            wallet(player);
+            return true;
+        }
+        if (args.length == 0 || args.length == 1 && args[0].equalsIgnoreCase("pomoc")) {
             boxes.forEach((id, box) -> sender.sendMessage(name(id) + " [" + id + "] — " + box.price()));
             sender.sendMessage("/lootbox otworz <typ>");
             sender.sendMessage("/lootbox oktawa — termin eventu i gwarancja");
@@ -119,7 +214,25 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
             return true;
         }
         try {
-            if (args.length == 1 && args[0].equalsIgnoreCase("oktawa")) {
+            if (args.length == 1 && args[0].equalsIgnoreCase("miesiac")) {
+                int activity = (java.time.YearMonth.now(WARSAW).getMonthValue() - 1) % MONTH_GOAL.length;
+                int progress = 0;
+                if (sender instanceof Player player) {
+                    var data = player.getPersistentDataContainer();
+                    if (java.time.YearMonth.now(WARSAW).toString().equals(data.get(new NamespacedKey(this, "miesiac/data"), PersistentDataType.STRING)))
+                        progress = data.getOrDefault(new NamespacedKey(this, "miesiac/postep"), PersistentDataType.INTEGER, 0);
+                }
+                sender.sendMessage("Wyzwanie miesiąca • " + MONTH_ACTIVITY[activity] + " • " + progress + "/"
+                    + MONTH_GOAL[activity] + " • podstawowy lootbox i 15 XP.");
+            } else if (args.length == 1 && args[0].equalsIgnoreCase("schowaj") && sender instanceof Player player) {
+                ItemStack held = player.getInventory().getItemInMainHand();
+                if (!hasToken(held, null)) throw new IllegalArgumentException("Trzymaj fizyczny lootbox w dłoni.");
+                String id = tokenId(held);
+                box(id);
+                credit(player, id, held.getAmount());
+                player.getInventory().setItemInMainHand(null);
+                player.sendMessage("Przeniesiono " + held.getAmount() + " × " + name(id) + " do schowka.");
+            } else if (args.length == 1 && args[0].equalsIgnoreCase("oktawa")) {
                 sender.sendMessage("Oktawa: " + eventStart + " – " + eventEnd + " (Europe/Warsaw, obie daty włącznie).");
                 if (sender instanceof Player player) sendProgress(player);
             } else if (args.length == 2 && args[0].equalsIgnoreCase("otworz") && sender instanceof Player player) {
@@ -131,7 +244,7 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
                 String id = args[2].toLowerCase(Locale.ROOT);
                 box(id);
                 int amount = args.length == 4 ? Integer.parseInt(args[3]) : 1;
-                deliver(player, token(id, integer(amount, 1, 64)));
+                credit(player, id, integer(amount, 1, 64));
                 sender.sendMessage("Wydano skrzynkę " + id + " ×" + amount + " dla " + player.getName() + ".");
             } else {
                 sender.sendMessage("Użyj /lootbox, żeby zobaczyć dostępne komendy.");
@@ -193,7 +306,7 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
                 checkOctaveItems(id);
                 pay(player, box, true);
             } catch (IllegalArgumentException ex) {
-                deliver(player, token(id, 1));
+                credit(player, id, 1);
                 player.sendMessage(ex.getMessage());
                 return;
             }
@@ -210,7 +323,7 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
         Player player = event.getPlayer();
         if (player.getPersistentDataContainer().has(key, PersistentDataType.BYTE)) return;
         player.getPersistentDataContainer().set(key, PersistentDataType.BYTE, (byte) 1);
-        deliver(player, token(id, 1));
+        credit(player, id, 1);
         player.sendMessage("Za osiągnięcie otrzymujesz: " + name(id));
     }
 
@@ -233,7 +346,8 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
         checkOctaveItems(id);
         // Preserve the command for existing players. The place path consumes the physical box.
         pay(player, box, false);
-        consume(player, box, id, true);
+        if (count(player, id) > 0) credit(player, id, -1);
+        else consume(player, box, id, true);
         pay(player, box, true);
         reward(player, id, box);
     }
@@ -276,6 +390,7 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
         var pool = new ArrayList<>(box.rewards);
         var random = ThreadLocalRandom.current();
         var summary = new StringJoiner(", ");
+        var results = new ArrayList<ItemStack>();
         for (int i = 0; i < box.rolls; i++) {
             int roll = random.nextInt(pool.stream().mapToInt(Reward::weight).sum());
             int index = 0;
@@ -283,6 +398,7 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
             ItemStack item = pool.remove(index).item.clone();
             summary.add(item.getAmount() + " × " + item.getType());
             deliver(player, item);
+            results.add(item);
         }
         double chance = getConfig().getDouble("boxes." + id + ".jackpot-percent");
         if (chance > 0 && chance <= 100 && random.nextDouble(100) < chance) {
@@ -293,9 +409,11 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
             pick.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.EFFICIENCY, 15);
             pick.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.UNBREAKING, 5);
             deliver(player, pick);
+            results.add(pick);
             summary.add("JACKPOT: Kilof Przegięcia");
         }
         player.sendMessage("🎁 " + name(id) + " — " + summary);
+        showRoll(player, id, results, box);
     }
 
     private void checkOctaveItems(String id) {
@@ -320,27 +438,35 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
             String item = SPECIAL.get(random.nextInt(SPECIAL.size()));
             if (!Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "krzywyitems:krzywyitems give "
                     + player.getName() + " " + item)) {
-                deliver(player, token(OCTAVE, 1));
-                player.sendMessage("Nie udało się wydać specjalnej nagrody. Skrzynka wróciła do ekwipunku.");
+                credit(player, OCTAVE, 1);
+                player.sendMessage("Nie udało się wydać specjalnej nagrody. Skrzynka wróciła do schowka.");
                 return;
             }
             data.set(pity, PersistentDataType.INTEGER, 0);
-            player.sendMessage("Oktawowy Lootbox — specjalna nagroda! " + switch (item) {
+            String display = switch (item) {
                 case "kremowka" -> "Kremówka";
                 case "holy_water" -> "Woda Święcona";
                 case "holy_water_random" -> "Losowa Woda Święcona";
                 default -> "Napój Grzegorza Florydy";
-            });
+            };
+            player.sendMessage("Oktawowy Lootbox — specjalna nagroda! " + display);
+            showRoll(player, OCTAVE, List.of(resultIcon(switch (item) {
+                case "kremowka" -> Material.PUMPKIN_PIE;
+                case "holy_water", "holy_water_random" -> Material.POTION;
+                default -> Material.HONEY_BOTTLE;
+            }, display)), box);
         } else {
             data.set(pity, PersistentDataType.INTEGER, misses + 1);
             if (random.nextBoolean() && Bukkit.getPluginManager().isPluginEnabled("KrzywyCoins")
                     && Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "krzywycoins:monety daj " + player.getName() + " 10")) {
                 player.sendMessage("Oktawowy Lootbox — 10 KrzywyCoins.");
+                showRoll(player, OCTAVE, List.of(resultIcon(Material.GOLD_NUGGET, "10 KrzywyCoins")), box);
             } else {
                 int roll = random.nextInt(box.rewards.stream().mapToInt(Reward::weight).sum());
                 for (Reward reward : box.rewards) {
                     if (roll < reward.weight) {
                         deliver(player, reward.item.clone());
+                        showRoll(player, OCTAVE, List.of(reward.item.clone()), box);
                         player.sendMessage("Oktawowy Lootbox — " + reward.item.getAmount() + " × " + reward.item.getType() + ".");
                         break;
                     }
@@ -355,7 +481,7 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
         LocalDate date = LocalDate.now(WARSAW);
         if (date.isBefore(eventStart) || date.isAfter(eventEnd) || player.getGameMode() != GameMode.SURVIVAL) return;
         if (ThreadLocalRandom.current().nextDouble(100) >= percent) return;
-        deliver(player, token(OCTAVE, 1));
+        credit(player, OCTAVE, 1);
         player.sendMessage("Zdobywasz Oktawowy Lootbox!");
     }
 
@@ -366,18 +492,47 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onMiningBreak(BlockBreakEvent event) {
         tryEarn(event.getPlayer(), miningChance(event.getBlock().getType()));
+        monthly(event.getPlayer(), 0);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onOctaveFishing(PlayerFishEvent event) {
-        if (event.getState() == PlayerFishEvent.State.CAUGHT_FISH) tryEarn(event.getPlayer(), 4);
+        if (event.getState() == PlayerFishEvent.State.CAUGHT_FISH) {
+            tryEarn(event.getPlayer(), 4);
+            monthly(event.getPlayer(), 1);
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onOctaveKill(EntityDeathEvent event) {
         if (event.getEntity() instanceof org.bukkit.entity.Enemy && event.getEntity().getKiller() != null) {
             tryEarn(event.getEntity().getKiller(), 1);
+            monthly(event.getEntity().getKiller(), 2);
         }
+    }
+
+    private static final String[] MONTH_ACTIVITY = {"kopanie", "łowienie", "pokonywanie potworów"};
+    private static final int[] MONTH_GOAL = {300, 20, 45};
+
+    private void monthly(Player player, int activity) {
+        if (!getConfig().getBoolean("miesiace.enabled", true) || player.getGameMode() != GameMode.SURVIVAL
+            || player.getWorld().getName().equals("krzywy_eventy") || !boxes.containsKey("podstawowa")) return;
+        var month = java.time.YearMonth.now(WARSAW);
+        if ((month.getMonthValue() - 1) % MONTH_GOAL.length != activity) return;
+        var data = player.getPersistentDataContainer();
+        var key = new NamespacedKey(this, "miesiac/postep");
+        var monthKey = new NamespacedKey(this, "miesiac/data");
+        int progress = month.toString().equals(data.get(monthKey, PersistentDataType.STRING))
+            ? data.getOrDefault(key, PersistentDataType.INTEGER, 0) : 0;
+        if (progress == 0) data.set(monthKey, PersistentDataType.STRING, month.toString());
+        progress++;
+        if (progress >= MONTH_GOAL[activity]) {
+            progress = 0;
+            credit(player, "podstawowa", 1);
+            player.giveExp(15);
+            player.sendMessage("Wyzwanie miesiąca • podstawowy lootbox w schowku i +15 XP.");
+        }
+        data.set(key, PersistentDataType.INTEGER, progress);
     }
 
     private void deliver(Player player, ItemStack item) {

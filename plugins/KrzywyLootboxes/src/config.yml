@@ -68,3 +68,6 @@ awans:
   "minecraft:nether/obtain_ancient_debris": lepsza
   "minecraft:end/kill_dragon": epicka
   "minecraft:nether/all_effects": legendarna
+
+miesiace:
+  enabled: true

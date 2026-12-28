@@ -1,5 +1,5 @@
 name: KrzywyEvents
-version: '1.4.0'
+version: '1.5.0'
 main: pl.krzywy.events.KrzywyEvents
 api-version: '26.3'
 softdepend: [GriefPrevention, KrzywyCoins, KrzywyItems, KrzywyLootboxes]
@@ -7,6 +7,9 @@ commands:
   event:
     aliases: [krzywyevent]
     description: Otwiera wydarzenia i zarządza nimi.
+  serwerpomoc:
+    aliases: [krpomoc]
+    description: Pomoc do eventów, lootboxów, monet i statystyk.
 permissions:
   krzywyevents.admin:
     default: op

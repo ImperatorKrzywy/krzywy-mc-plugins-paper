@@ -15,3 +15,19 @@ playtime:
     first-reward: 8
     multiplier: 2.0
     max-stage: 5
+
+sklep:
+  plecak:
+    cena-1: 160
+    cena-2: 360
+    cena-3: 750
+    cena-4: 1400
+    cena-5: 2500
+    cena-6: 4000
+  schowek:
+    cena: 180
+  specjalne:
+    kremowka: 90
+    holy_water: 110
+    holy_water_random: 160
+    grzegorz_florida: 225

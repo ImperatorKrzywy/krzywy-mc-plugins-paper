@@ -80,6 +80,7 @@ final class PvpArena implements Listener {
     private final Map<UUID, Location> lobbyReturns = new HashMap<>();
     private World lobbyWorld;
     private int nextArena;
+    private EventWorld.Arena currentArena;
     private List<ItemStack> kit = List.of();
     private int queueSeconds;
     private int winCoins;
@@ -115,6 +116,8 @@ final class PvpArena implements Listener {
         saveWins();
     }
 
+    boolean isFighting(UUID id) { return playerMatch.containsKey(id); }
+
     boolean isBusy(UUID id) {
         return playerMatch.containsKey(id) || queues.values().stream().anyMatch(queue -> queue.contains(id));
     }
@@ -131,6 +134,17 @@ final class PvpArena implements Listener {
         }
         if (args[0].equalsIgnoreCase("wyjdz") && sender instanceof Player player) {
             leaveLobby(player);
+            return true;
+        }
+        if (args[0].equalsIgnoreCase("ogladaj") && sender instanceof Player player) {
+            spectate(player);
+            return true;
+        }
+        if (args[0].equalsIgnoreCase("labirynt") && sender instanceof Player player) {
+            if (args.length > 2 || args.length == 2 && !args[1].matches("[1-3]")) {
+                player.sendMessage("/event labirynt [1|2|3]");
+            } else enterMaze(player, args.length == 2 ? Integer.parseInt(args[1]) - 1
+                : java.util.concurrent.ThreadLocalRandom.current().nextInt(3));
             return true;
         }
         if (args[0].equalsIgnoreCase("pvp")) {
@@ -493,6 +507,7 @@ final class PvpArena implements Listener {
             Player player = Bukkit.getPlayer(id);
             if (player == null) continue;
             if (snapshots.containsKey(id)) restore(player);
+            player.closeInventory();
             snapshot(player);
             if (!player.teleport(matchSpawns.get(index))) {
                 snapshots.remove(id);
@@ -530,6 +545,7 @@ final class PvpArena implements Listener {
             return;
         }
         active.put(mode, match);
+        currentArena = arena;
         if (arena != null) nextArena = (nextArena + 1) % generatedArenas.size();
         Bukkit.broadcast(Component.text("⚔ Arena PvP: startuje " + mode.label + "!", NamedTextColor.GOLD));
     }
@@ -690,6 +706,15 @@ final class PvpArena implements Listener {
     @EventHandler public void onMove(PlayerMoveEvent event) {
         if (event.getTo() == null) return;
         Player player = event.getPlayer();
+        Location to = event.getTo();
+        if (to.getWorld() == lobbyWorld && MazeEvent.inside(to)
+            && (event.getFrom().getBlockX() != to.getBlockX() || event.getFrom().getBlockZ() != to.getBlockZ())) {
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                Location at = player.getLocation();
+                if (player.isOnline() && at.getWorld() == lobbyWorld && MazeEvent.inside(at))
+                    MazeEvent.finish(player, at);
+            });
+        }
         if (!playerMatch.containsKey(player.getUniqueId()) && isInsidePortal(event.getTo())
             && (System.currentTimeMillis() - portalCooldown.getOrDefault(player.getUniqueId(), 0L)) > 2000) {
             portalCooldown.put(player.getUniqueId(), System.currentTimeMillis());
@@ -717,10 +742,36 @@ final class PvpArena implements Listener {
             return;
         }
         Location from = player.getLocation();
-        if (from.getWorld() != lobbyWorld && player.teleport(EventWorld.lobby(lobbyWorld)))
+        if (player.teleport(EventWorld.lobby(lobbyWorld)) && from.getWorld() != lobbyWorld)
             lobbyReturns.put(id, from);
         if (player.getWorld() == lobbyWorld) {
             player.sendMessage("Lobby eventowe • wybierz PvP, parkour lub powrót na tabliczkach.");
+        }
+    }
+
+    private void enterMaze(Player player, int index) {
+        if (lobbyWorld == null || isBusy(player.getUniqueId()) || plugin.isParkourBusy(player.getUniqueId())) {
+            player.sendMessage("Labirynt jest niedostępny podczas kolejki lub innej rozgrywki.");
+            return;
+        }
+        if (player.getWorld() != lobbyWorld) enterLobby(player);
+        if (player.getWorld() == lobbyWorld) MazeEvent.enter(player, lobbyWorld, index);
+    }
+
+    private void spectate(Player player) {
+        if (active.isEmpty() || currentArena == null) {
+            player.sendMessage("Obecnie nie trwa mecz na arenie z widownią.");
+            return;
+        }
+        if (isBusy(player.getUniqueId()) || plugin.isParkourBusy(player.getUniqueId())) {
+            player.sendMessage("Najpierw opuść kolejkę lub rozgrywkę.");
+            return;
+        }
+        if (player.getWorld() != lobbyWorld) enterLobby(player);
+        if (player.getWorld() == lobbyWorld) {
+            player.teleport(new Location(lobbyWorld, currentArena.center() + 0.5, EventWorld.FLOOR + 9,
+                -23.5, 0, 15));
+            player.sendMessage("Widownia • " + currentArena.name() + " • /event lobby — powrót.");
         }
     }
 
@@ -740,19 +791,32 @@ final class PvpArena implements Listener {
         if (player.teleport(destination)) lobbyReturns.remove(id);
     }
 
-    @EventHandler(ignoreCancelled = true) public void onLobbySign(PlayerInteractEvent event) {
+    @EventHandler public void onLobbySign(PlayerInteractEvent event) {
         Block block = event.getClickedBlock();
         if (block == null || block.getWorld() != lobbyWorld
             || event.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK
             || event.getHand() != EquipmentSlot.HAND
             || block.getType() != Material.SPRUCE_SIGN
-            || block.getY() != EventWorld.FLOOR + 1 || block.getZ() != -11) return;
-        event.setCancelled(true);
+            || block.getY() != EventWorld.FLOOR + 1) return;
         Player player = event.getPlayer();
-        switch (block.getX()) {
-            case -8 -> openMenu(player);
-            case 0 -> plugin.enterParkour(player);
-            case 8 -> leaveLobby(player);
+        if (block.getZ() == -11) {
+            event.setCancelled(true);
+            switch (block.getX()) {
+                case -8 -> openMenu(player);
+                case 0 -> plugin.enterParkour(player);
+                case 8 -> leaveLobby(player);
+            }
+        } else if (block.getX() == -11 && block.getZ() == 6) {
+            event.setCancelled(true);
+            player.performCommand("event labirynt");
+        } else if (block.getX() == -11 && block.getZ() == -2) {
+            event.setCancelled(true);
+            spectate(player);
+        } else if (block.getX() == 11 && block.getZ() == 6) {
+            event.setCancelled(true);
+            if (Bukkit.getPluginManager().isPluginEnabled("KrzywyLootboxes"))
+                player.performCommand("krzywylootboxes:lootbox schowek");
+            else player.sendMessage("Schowek lootboxów chwilowo niedostępny.");
         }
     }
 

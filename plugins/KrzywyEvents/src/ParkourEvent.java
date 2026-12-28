@@ -151,6 +151,7 @@ final class ParkourEvent implements Listener {
             player.sendMessage("Najpierw opuść kolejkę albo arenę PvP.");
             return false;
         }
+        player.closeInventory();
         Snapshot state = snapshot(player);
         snapshots.put(id, state);
         saveSnapshots();

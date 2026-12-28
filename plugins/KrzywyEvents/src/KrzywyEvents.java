@@ -67,6 +67,14 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
     }
 
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (command.getName().equals("serwerpomoc")) {
+            ServerHelp.send(sender, args.length == 0 ? "" : args[0]);
+            return true;
+        }
+        if (args.length == 1 && args[0].equalsIgnoreCase("pomoc")) {
+            ServerHelp.send(sender, "eventy");
+            return true;
+        }
         if (args.length == 0 && sender instanceof Player player) {
             openEventMenu(player);
             return true;
@@ -117,6 +125,19 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
         return true;
     }
 
+    @EventHandler(ignoreCancelled = true)
+    public void onEventCommand(org.bukkit.event.player.PlayerCommandPreprocessEvent event) {
+        UUID id = event.getPlayer().getUniqueId();
+        if (!isParkourBusy(id) && (pvpArena == null || !pvpArena.isFighting(id))) return;
+        String line = event.getMessage().substring(1).toLowerCase(Locale.ROOT);
+        String label = line.split("\\s+", 2)[0];
+        String root = label.substring(label.lastIndexOf(':') + 1);
+        if (Set.of("sklep", "shop", "plecak", "schowek", "lootbox", "lootboxy").contains(root)) {
+            event.setCancelled(true);
+            event.getPlayer().sendMessage("Najpierw opuść rozgrywkę przez /event opusc.");
+        }
+    }
+
     void enterParkour(Player player) {
         if (parkourEvent != null) parkourEvent.enter(player);
     }
@@ -129,6 +150,7 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
         menu.setItem(1, menuItem(Material.NETHER_STAR, "Lobby eventowe", "Przejdź do lobby PvP i parkouru"));
         menu.setItem(3, menuItem(Material.DIAMOND_SWORD, "Arena PvP", "Wybierz 1v1, FFA albo drużyny"));
         menu.setItem(5, menuItem(Material.FEATHER, "Parkour dnia", "Trasa zmienia się po dniu z ukończeniem"));
+        menu.setItem(7, menuItem(Material.COMPASS, "Labirynt", "Trzy mapy i trzy zakończenia na każdej"));
         player.openInventory(menu);
     }
 
@@ -154,6 +176,9 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
         } else if (event.getRawSlot() == 5 && parkourEvent != null) {
             player.closeInventory();
             parkourEvent.enter(player);
+        } else if (event.getRawSlot() == 7) {
+            player.closeInventory();
+            player.performCommand("event labirynt");
         }
     }
 
