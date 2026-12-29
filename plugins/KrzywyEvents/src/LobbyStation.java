@@ -14,7 +14,7 @@ enum LobbyStation {
     PARKOUR(0, 1, -11, Material.SLIME_BLOCK, "Parkour dnia", "Wskocz na trasę"),
     EXIT(8, 1, -11, Material.LODESTONE, "Powrót", "Wróć do Overworldu"),
     MAZE(-11, 1, 6, Material.CHISELED_STONE_BRICKS, "Labirynt", "Wylosuj trasę"),
-    WATCH(-11, 1, -2, Material.TINTED_GLASS, "Widownia", "Oglądaj trwający mecz"),
+    WATCH(-11, 1, -2, Material.TINTED_GLASS, "Widownia", "Zobacz arenę lub mecz"),
     LOOTBOX(11, 2, 4, Material.ENDER_CHEST, "Lootboxy", "Otwórz schowek");
 
     private final int x, height, z;

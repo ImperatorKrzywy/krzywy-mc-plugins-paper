@@ -21,7 +21,7 @@ import net.kyori.adventure.text.Component;
 final class EventWorld {
     static final String NAME = "krzywy_eventy";
     static final int FLOOR = 80;
-    private static final int LAYOUT_VERSION = 3;
+    private static final int LAYOUT_VERSION = 4;
 
     record Arena(String name, int center, List<Location> spawns) {}
 
@@ -62,9 +62,9 @@ final class EventWorld {
             if (previous == null || previous < 2) {
                 buildMonument(world);
                 for (Theme theme : THEMES) buildGallery(world, theme);
-                MazeEvent.build(world);
             }
             LobbyStation.install(world);
+            MazeEvent.build(world);
             data.set(key, PersistentDataType.INTEGER, LAYOUT_VERSION);
             world.save();
         }

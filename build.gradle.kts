@@ -3,7 +3,7 @@ plugins {
 }
 
 val versions = mapOf(
-    "KrzywyEvents" to "1.5.2",
+    "KrzywyEvents" to "1.5.3",
     "KrzywyItems" to "1.2.5",
     "KrzywyLootboxes" to "1.3.2",
     "KrzywyScoreboard" to "1.2.2",

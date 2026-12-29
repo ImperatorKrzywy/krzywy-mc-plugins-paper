@@ -80,7 +80,7 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
             if (admin) choices.addAll(List.of("start", "status", "stop"));
         } else if (args.length == 2 && args[0].equalsIgnoreCase("pvp")) {
             choices.addAll(List.of("1v1", "ffa", "teams"));
-        } else if (args.length == 2 && matches(args[0], "maze", "labirynt")) {
+        } else if (args.length == 2 && (matches(args[0], "maze", "labirynt") || matches(args[0], "watch", "ogladaj"))) {
             choices.addAll(List.of("1", "2", "3"));
         } else if (args.length >= 2 && args[0].equalsIgnoreCase("start") && admin) {
             if (args.length == 2) {

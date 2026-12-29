@@ -15,7 +15,7 @@ final class ServerHelp {
                 line(sender, "/event", "menu wydarzeń");
                 line(sender, "/event lobby", "lobby i monument lootboxów");
                 line(sender, "/event pvp <1v1|ffa|teams>", "dołącz do kolejki");
-                line(sender, "/event watch", "wejdź na widownię trwającej walki");
+                line(sender, "/event watch [1|2|3]", "obejrzyj arenę lub trwającą walkę");
                 line(sender, "/event parkour", "Parkour dnia");
                 line(sender, "/event maze [1|2|3]", "wybierz labirynt lub wylosuj mapę");
                 line(sender, "/event leave", "opuść kolejkę, mecz lub parkour");

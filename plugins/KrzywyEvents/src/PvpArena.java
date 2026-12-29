@@ -138,7 +138,9 @@ final class PvpArena implements Listener {
             return true;
         }
         if (args[0].equalsIgnoreCase("ogladaj") && sender instanceof Player player) {
-            spectate(player);
+            if (args.length > 2 || args.length == 2 && !args[1].matches("[1-3]")) {
+                player.sendMessage("/event watch [1|2|3]");
+            } else spectate(player, args.length == 2 ? Integer.parseInt(args[1]) - 1 : -1);
             return true;
         }
         if (args[0].equalsIgnoreCase("labirynt") && sender instanceof Player player) {
@@ -709,11 +711,12 @@ final class PvpArena implements Listener {
         if (event.getTo() == null) return;
         Player player = event.getPlayer();
         Location to = event.getTo();
-        if (to.getWorld() == lobbyWorld && MazeEvent.inside(to)
-            && (event.getFrom().getBlockX() != to.getBlockX() || event.getFrom().getBlockZ() != to.getBlockZ())) {
+        if (to.getWorld() == lobbyWorld && MazeEvent.isExit(to)
+            && (event.getFrom().getBlockX() != to.getBlockX() || event.getFrom().getBlockY() != to.getBlockY()
+                || event.getFrom().getBlockZ() != to.getBlockZ())) {
             Bukkit.getScheduler().runTask(plugin, () -> {
                 Location at = player.getLocation();
-                if (player.isOnline() && at.getWorld() == lobbyWorld && MazeEvent.inside(at))
+                if (player.isOnline() && at.getWorld() == lobbyWorld && MazeEvent.isExit(at))
                     MazeEvent.finish(player, at);
             });
         }
@@ -760,21 +763,31 @@ final class PvpArena implements Listener {
         if (player.getWorld() == lobbyWorld) MazeEvent.enter(player, lobbyWorld, index);
     }
 
-    private void spectate(Player player) {
-        if (active.isEmpty() || currentArena == null) {
-            player.sendMessage("Obecnie nie trwa mecz na arenie z widownią.");
+    private void spectate(Player player, int index) {
+        if (lobbyWorld == null) {
+            player.sendMessage("Widownie są chwilowo niedostępne.");
             return;
         }
         if (isBusy(player.getUniqueId()) || plugin.isParkourBusy(player.getUniqueId())) {
             player.sendMessage("Najpierw opuść kolejkę lub rozgrywkę.");
             return;
         }
+        List<EventWorld.Arena> arenas = EventWorld.arenas(lobbyWorld);
+        EventWorld.Arena viewing = index >= 0 ? arenas.get(index)
+            : !active.isEmpty() && currentArena != null ? currentArena : arenas.get(nextArena);
         if (player.getWorld() != lobbyWorld) enterLobby(player);
-        if (player.getWorld() == lobbyWorld) {
-            player.teleport(new Location(lobbyWorld, currentArena.center() + 0.5, EventWorld.FLOOR + 9,
-                -23.5, 0, 15));
-            player.sendMessage("Widownia • " + currentArena.name() + " • /event lobby — powrót.");
+        if (player.getWorld() != lobbyWorld) return;
+        if (!player.teleport(new Location(lobbyWorld, viewing.center() + 0.5, EventWorld.FLOOR + 9,
+            -23.5, 0, 15))) return;
+        boolean live = !active.isEmpty() && currentArena != null && currentArena.center() == viewing.center();
+        player.sendMessage((live ? "Mecz na żywo" : "Zwiedzanie areny") + " • " + viewing.name()
+            + " • /event lobby — powrót.");
+        Component links = Component.text("Areny:", NamedTextColor.GRAY);
+        for (int i = 0; i < arenas.size(); i++) {
+            links = links.append(Component.text(" [" + (i + 1) + ". " + arenas.get(i).name() + "]", NamedTextColor.GOLD)
+                .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/event watch " + (i + 1))));
         }
+        player.sendMessage(links);
     }
 
     private void leaveLobby(Player player) {
@@ -812,7 +825,7 @@ final class PvpArena implements Listener {
             case PARKOUR -> plugin.enterParkour(player);
             case EXIT -> leaveLobby(player);
             case MAZE -> player.performCommand("event labirynt");
-            case WATCH -> spectate(player);
+            case WATCH -> spectate(player, -1);
             case LOOTBOX -> SpawnLootbox.open(player);
         }
     }
