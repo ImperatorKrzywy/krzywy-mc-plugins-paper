@@ -18,18 +18,8 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.event.Listener {
-    private enum Payment { TOKEN, ITEM, LEVELS, FREE }
     private record Reward(ItemStack item, int weight) {}
-    private record Box(Payment payment, Material material, int cost, int rolls, List<Reward> rewards) {
-        String price() {
-            return switch (payment) {
-                case TOKEN -> "1 skrzynka z ekwipunku";
-                case ITEM -> cost + " × " + material;
-                case LEVELS -> cost + " poziomów XP";
-                case FREE -> "za darmo";
-            };
-        }
-    }
+    private record Box(int rolls, List<Reward> rewards) {}
 
     private final Map<String, Box> boxes = new LinkedHashMap<>();
     private static final String OCTAVE = "oktawowa";
@@ -60,7 +50,7 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
             ItemStack icon = token(id, Math.clamp(count(player, id), 1, 64));
             var meta = icon.getItemMeta();
             meta.lore(List.of(Component.text("W schowku: " + count(player, id)),
-                Component.text("Kliknij, aby otworzyć • " + box(id).price())));
+                Component.text("Kliknij, aby otworzyć bez opłaty")));
             icon.setItemMeta(meta);
             menu.setItem(slot++, icon);
         }
@@ -226,17 +216,6 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
         for (String id : root.getKeys(false)) {
             var cfg = root.getConfigurationSection(id);
             if (cfg == null || !id.matches("[a-z0-9_-]+")) throw new IllegalArgumentException("Niepoprawna skrzynka: " + id);
-            // The one-argument getter resolves defaults for boxes added by a plugin upgrade.
-            String configuredPayment = cfg.getString("payment");
-            Payment payment;
-            try {
-                payment = Payment.valueOf(Objects.toString(configuredPayment, "").strip().toUpperCase(Locale.ROOT));
-            } catch (IllegalArgumentException ex) {
-                throw new IllegalArgumentException("boxes." + id + ".payment: oczekiwano token, item, levels albo free; jest: "
-                    + Objects.toString(configuredPayment, "(brak)"));
-            }
-            Material material = payment == Payment.ITEM ? material(cfg.getString("cost-item")) : null;
-            int cost = payment == Payment.ITEM || payment == Payment.LEVELS ? integer(cfg.get("cost"), 1, 2000) : 1;
             var rewards = new ArrayList<Reward>();
             Set<Material> seen = EnumSet.noneOf(Material.class);
             for (var entry : cfg.getMapList("rewards")) {
@@ -246,7 +225,7 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
                 rewards.add(new Reward(new ItemStack(reward, amount), integer(entry.get("weight"), 1, 100000)));
             }
             int rolls = integer(cfg.get("rolls"), 1, Math.min(27, rewards.size()));
-            boxes.put(id, new Box(payment, material, cost, rolls, rewards));
+            boxes.put(id, new Box(rolls, rewards));
         }
     }
 
@@ -296,7 +275,7 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
             return true;
         }
         if (args.length == 0 || args.length == 1 && args[0].equalsIgnoreCase("pomoc")) {
-            boxes.forEach((id, box) -> sender.sendMessage(name(id) + " [" + id + "] — " + box.price()));
+            boxes.keySet().forEach(id -> sender.sendMessage(name(id) + " [" + id + "]"));
             sender.sendMessage("/lootbox otworz <typ>");
             sender.sendMessage("/lootbox oktawa — termin eventu i gwarancja");
             if (sender.hasPermission("krzywylootboxes.give")) sender.sendMessage("/lootbox daj <gracz> <typ> [ilość]");
@@ -355,8 +334,7 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
         var meta = item.getItemMeta();
         meta.displayName(Component.text(name(id)));
         if (!id.equals(OCTAVE)) meta.setItemModel(new NamespacedKey(this, id));
-        String price = box(id).payment == Payment.TOKEN ? "Bez opłaty" : box(id).price();
-        meta.lore(List.of(Component.text("Postaw, żeby otworzyć"), Component.text(price)));
+        meta.lore(List.of(Component.text("Postaw, żeby otworzyć"), Component.text("Bez opłaty")));
         meta.getPersistentDataContainer().set(token, PersistentDataType.STRING, id);
         item.setItemMeta(meta);
         return item;
@@ -368,8 +346,7 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
         try {
             String id = tokenId(event.getItemInHand());
             checkOctaveItems(id);
-            Box box = box(id);
-            pay(event.getPlayer(), box, false);
+            box(id);
         } catch (IllegalArgumentException ex) {
             event.setCancelled(true);
             event.getPlayer().sendMessage(ex.getMessage());
@@ -393,7 +370,6 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
             }
             try {
                 checkOctaveItems(id);
-                pay(player, box, true);
             } catch (IllegalArgumentException ex) {
                 credit(player, id, 1);
                 player.sendMessage(ex.getMessage());
@@ -433,42 +409,27 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
     private void open(Player player, String id) {
         Box box = box(id);
         checkOctaveItems(id);
-        // Preserve the command for existing players. The place path consumes the physical box.
-        pay(player, box, false);
         if (count(player, id) > 0) credit(player, id, -1);
-        else consume(player, box, id, true);
-        pay(player, box, true);
+        else consumeToken(player, id);
         reward(player, id, box);
     }
 
-    private void pay(Player player, Box box, boolean apply) {
-        if (box.payment == Payment.LEVELS) {
-            if (player.getLevel() < box.cost) throw new IllegalArgumentException("Potrzebujesz " + box.price() + ".");
-            if (apply) player.giveExpLevels(-box.cost);
-        } else if (box.payment == Payment.ITEM) {
-            consume(player, box, null, apply);
-        }
-    }
-
-    private void consume(Player player, Box box, String id, boolean apply) {
-            var inventory = player.getInventory();
-            ItemStack[] slots = inventory.getStorageContents();
-            int remaining = id == null ? box.cost : 1;
-            for (int i = 0; i < slots.length && remaining > 0; i++) {
-                ItemStack slot = slots[i];
-                boolean match = id != null ? hasToken(slot, id)
-                    : slot != null && slot.getType() == box.material && slot.isSimilar(new ItemStack(box.material));
-                if (!match) continue;
-                int take = Math.min(remaining, slot.getAmount());
-                remaining -= take;
-                if (take == slot.getAmount()) slots[i] = null;
-                else {
-                    slots[i] = slot.clone();
-                    slots[i].setAmount(slot.getAmount() - take);
-                }
+    private void consumeToken(Player player, String id) {
+        var inventory = player.getInventory();
+        ItemStack[] slots = inventory.getStorageContents();
+        for (int i = 0; i < slots.length; i++) {
+            ItemStack item = slots[i];
+            if (!hasToken(item, id)) continue;
+            if (item.getAmount() == 1) {
+                inventory.setItem(i, null);
+            } else {
+                item = item.clone();
+                item.setAmount(item.getAmount() - 1);
+                inventory.setItem(i, item);
             }
-            if (remaining > 0) throw new IllegalArgumentException("Potrzebujesz: " + (id == null ? box.price() : "1 skrzynka " + name(id)) + ".");
-            if (apply) inventory.setStorageContents(slots);
+            return;
+        }
+        throw new IllegalArgumentException("Potrzebujesz 1 skrzynki " + name(id) + ".");
     }
 
     private void reward(Player player, String id, Box box) {

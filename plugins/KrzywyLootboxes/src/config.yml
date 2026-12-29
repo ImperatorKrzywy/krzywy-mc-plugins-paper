@@ -1,11 +1,9 @@
-# levels oznacza poziomy XP, nie punkty doświadczenia.
 oktawa:
   od: '2026-12-27'
   do: '2027-01-03'
 boxes:
   oktawowa:
     name: Oktawowy Lootbox
-    payment: token
     rolls: 1
     rewards:
       - {item: IRON_INGOT, amount: 4, weight: 35}
@@ -15,7 +13,6 @@ boxes:
   podstawowa:
     name: Zapas Poborowego
     jackpot-percent: 0.15
-    payment: token
     rolls: 3
     rewards:
       - {item: COOKED_BEEF, amount: 8, weight: 55}
@@ -26,9 +23,6 @@ boxes:
   lepsza:
     name: Kufer Kwatermistrza
     jackpot-percent: 0.5
-    payment: item
-    cost-item: DIAMOND
-    cost: 3
     rolls: 3
     rewards:
       - {item: DIAMOND, amount: 2, weight: 45}
@@ -39,8 +33,6 @@ boxes:
   epicka:
     name: Skarbiec Zarządu
     jackpot-percent: 1.5
-    payment: levels
-    cost: 25
     rolls: 3
     rewards:
       - {item: DIAMOND, amount: 6, weight: 45}
@@ -51,8 +43,6 @@ boxes:
   legendarna:
     name: Relikwiarz Króla Krzywego
     jackpot-percent: 5
-    payment: levels
-    cost: 50
     rolls: 4
     rewards:
       - {item: DIAMOND, amount: 10, weight: 45}
