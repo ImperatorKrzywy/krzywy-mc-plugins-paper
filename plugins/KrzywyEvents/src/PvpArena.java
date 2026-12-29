@@ -813,7 +813,7 @@ final class PvpArena implements Listener {
         Player player = event.getPlayer();
         if (SpawnLootbox.matches(block, spawnLootbox, plugin.getConfig().getBoolean("event-world.spawn-lootbox.north"))) {
             event.setCancelled(true);
-            SpawnLootbox.open(player);
+            openLootboxStorage(player);
             return;
         }
         if (block.getWorld() != lobbyWorld) return;
@@ -821,13 +821,28 @@ final class PvpArena implements Listener {
         if (station == null) return;
         event.setCancelled(true);
         switch (station) {
-            case PVP -> openMenu(player);
-            case PARKOUR -> plugin.enterParkour(player);
-            case EXIT -> leaveLobby(player);
-            case MAZE -> player.performCommand("event labirynt");
-            case WATCH -> spectate(player, -1);
-            case LOOTBOX -> SpawnLootbox.open(player);
+            case PVP -> tryPlayerCommand(player, "event pvp");
+            case PARKOUR -> tryPlayerCommand(player, "event parkour");
+            case EXIT -> tryPlayerCommand(player, "event exit");
+            case MAZE -> tryPlayerCommand(player, "event maze");
+            case WATCH -> tryPlayerCommand(player, "event watch");
+            case LOOTBOX -> openLootboxStorage(player);
         }
+    }
+
+    private void openLootboxStorage(Player player) {
+        if (!Bukkit.getPluginManager().isPluginEnabled("KrzywyLootboxes")) {
+            player.sendMessage("Schowek lootboxów chwilowo niedostępny.");
+            return;
+        }
+        tryPlayerCommand(player, "krzywylootboxes:lootbox storage");
+    }
+
+    private void tryPlayerCommand(Player player, String command) {
+        var event = new org.bukkit.event.player.PlayerCommandPreprocessEvent(player, "/" + command);
+        Bukkit.getPluginManager().callEvent(event);
+        if (!event.isCancelled() && event.getMessage().startsWith("/") && event.getMessage().length() > 1)
+            player.performCommand(event.getMessage().substring(1));
     }
 
     @EventHandler public void onEventWorldBreak(BlockBreakEvent event) {

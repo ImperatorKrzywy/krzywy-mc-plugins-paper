@@ -7,7 +7,6 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.Rotatable;
-import org.bukkit.entity.Player;
 
 final class SpawnLootbox {
     private static final String PATH = "event-world.spawn-lootbox.";
@@ -88,11 +87,5 @@ final class SpawnLootbox {
         int dy = block.getY() - base.getBlockY(), dz = block.getZ() - base.getBlockZ();
         return dy == 2 && dz == 0 && block.getType() == Material.ENDER_CHEST
             || dy == 1 && dz == (north ? -1 : 1) && block.getType() == Material.SPRUCE_SIGN;
-    }
-
-    static void open(Player player) {
-        if (Bukkit.getPluginManager().isPluginEnabled("KrzywyLootboxes"))
-            player.performCommand("krzywylootboxes:lootbox storage");
-        else player.sendMessage("Schowek lootboxów chwilowo niedostępny.");
     }
 }
