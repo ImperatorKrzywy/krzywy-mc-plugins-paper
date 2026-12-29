@@ -50,6 +50,7 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
     private PvpArena pvpArena;
     private ParkourEvent parkourEvent;
     private ClockRace clockRace;
+    private TrueFalseQuiz quiz;
 
     @Override public void onEnable() {
         saveDefaultConfig();
@@ -64,11 +65,14 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
         parkourEvent.enable();
         clockRace = new ClockRace(this);
         clockRace.enable();
+        quiz = new TrueFalseQuiz(this);
+        quiz.enable();
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getScheduler().runTaskTimer(this, this::tick, 20L, 20L);
     }
 
     @Override public void onDisable() {
+        if (quiz != null) quiz.stop(false);
         if (clockRace != null) clockRace.stop();
         if (parkourEvent != null) parkourEvent.disable();
         if (pvpArena != null) pvpArena.disable();
@@ -76,6 +80,10 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
     }
 
     @Override public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (args.length >= 2 && args[0].equalsIgnoreCase("quiz")) {
+            String prefix = args[args.length - 1].toLowerCase(Locale.ROOT);
+            return quiz.suggest(sender, args).stream().filter(value -> value.startsWith(prefix)).toList();
+        }
         List<String> choices = new ArrayList<>();
         boolean admin = sender.hasPermission("krzywyevents.admin");
         if (command.getName().equals("serwerpomoc")) {
@@ -85,7 +93,7 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
                     || sender.hasPermission("krzywylootboxes.give")) choices.add("admin");
             }
         } else if (args.length == 1) {
-            choices.addAll(List.of("help", "lobby", "pvp", "watch", "parkour", "maze", "join", "leave", "exit"));
+            choices.addAll(List.of("help", "lobby", "pvp", "watch", "parkour", "maze", "quiz", "join", "leave", "exit"));
             if (admin) choices.addAll(List.of("start", "status", "stop"));
         } else if (args.length == 2 && args[0].equalsIgnoreCase("pvp")) {
             choices.addAll(List.of("1v1", "ffa", "teams"));
@@ -141,6 +149,12 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
             openEventMenu(player);
             return true;
         }
+        if (args.length > 0 && args[0].equalsIgnoreCase("quiz")) {
+            quiz.command(sender, args);
+            return true;
+        }
+        if (args.length == 1 && (args[0].equalsIgnoreCase("opusc") || args[0].equalsIgnoreCase("wyjdz"))
+            && sender instanceof Player player && quiz.leave(player)) return true;
         if (args.length == 1 && args[0].equalsIgnoreCase("join") && sender instanceof Player player) {
             clockRace.join(player);
             return true;
@@ -217,7 +231,7 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
     }
 
     boolean isPvpBusy(UUID id) { return pvpArena != null && pvpArena.isBusy(id); }
-    boolean isClockBusy(UUID id) { return clockRace != null && clockRace.isBusy(id); }
+    boolean isClockBusy(UUID id) { return clockRace != null && clockRace.isBusy(id) || quiz != null && quiz.busy(id); }
     boolean isParkourBusy(UUID id) { return parkourEvent != null && parkourEvent.isParticipating(id); }
 
     void openEventMenu(Player player) {
@@ -232,6 +246,7 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
         menu.setItem(6, menuItem(Material.ENDER_CHEST, "Lootboxy", "Otwórz schowek"));
         if (clockRace != null && clockRace.isAcceptingPlayers())
             menu.setItem(8, menuItem(Material.CLOCK, "Wyścig Zegara", "Dołącz do drużyny w czasie zapisów"));
+        if (quiz != null && quiz.accepting()) menu.setItem(7, menuItem(Material.WRITABLE_BOOK, "Quiz Prawda/Fałsz", "Dołącz podczas zapisów"));
         player.openInventory(menu);
     }
 
@@ -256,6 +271,7 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
             case 4 -> "event parkour";
             case 5 -> "event maze";
             case 6 -> "krzywylootboxes:lootbox storage";
+            case 7 -> quiz.accepting() ? "event quiz join" : null;
             case 8 -> clockRace.isAcceptingPlayers() ? "event join" : null;
             default -> null;
         };

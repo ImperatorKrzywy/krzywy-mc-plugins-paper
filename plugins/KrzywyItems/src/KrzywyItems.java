@@ -55,6 +55,7 @@ public final class KrzywyItems extends JavaPlugin implements Listener {
     }
 
     private Florida florida;
+    private final EliteHeadwear headwear = new EliteHeadwear(this);
 
     private static final byte STANDARD = 1;
     private static final byte RANDOM = 2;
@@ -155,20 +156,22 @@ public final class KrzywyItems extends JavaPlugin implements Listener {
     @Override public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (!sender.hasPermission("krzywyitems.give")) return List.of();
         List<String> choices = switch (args.length) {
-            case 1 -> List.of("give");
-            case 2 -> args[0].equalsIgnoreCase("give")
+            case 1 -> List.of("give", "hat");
+            case 2 -> args[0].equalsIgnoreCase("give") || args[0].equalsIgnoreCase("hat")
                 ? Bukkit.getOnlinePlayers().stream().map(Player::getName).toList() : List.of();
-            case 3 -> args[0].equalsIgnoreCase("give")
-                ? List.of("holy_water", "holy_water_random", "kremowka", "grzegorz_florida") : List.of();
+            case 3 -> args[0].equalsIgnoreCase("hat") ? headwear.choices()
+                : args[0].equalsIgnoreCase("give")
+                    ? List.of("holy_water", "holy_water_random", "kremowka", "grzegorz_florida") : List.of();
             default -> List.of();
         };
-
         String prefix = args.length == 0 ? "" : args[args.length - 1].toLowerCase(java.util.Locale.ROOT);
         return choices.stream().filter(value -> value.toLowerCase(java.util.Locale.ROOT).startsWith(prefix)).toList();
     }
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (args.length == 3 && args[0].equalsIgnoreCase("hat"))
+            return headwear.give(sender, args[1], args[2]);
         if ((args.length != 3 && args.length != 4)
             || !args[0].equalsIgnoreCase("give")) {
             return false;

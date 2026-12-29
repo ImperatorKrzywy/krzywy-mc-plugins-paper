@@ -33,3 +33,12 @@ do wirtualnego schowka przez `/lootbox store`.
 - `/event start sylwester` uruchamia osobno półgodzinny mini-event Ostatni Zrzut
   Roku. Zrzuty przy spawnie pojawiają się co pięć minut, a po 20 minutach
   następuje fala finałowa. Skrzynie są dostępne przez 12 minut od zrzutu.
+
+## Quiz i nakrycia głowy
+
+- `/event quiz start [kategoria] [rundy]` otwiera minutę zapisów. Bez dodatkowych argumentów pytania są mieszane, a quiz ma trzy rundy. Przy jednej kategorii z niewielką pulą wybierz jedną lub dwie rundy.
+- `/event quiz add <kategoria> <easy|hard> <true|false> <treść>` zapisuje pytanie w grze lub z konsoli. Możesz podać nazwę nowej kategorii. Przykład: `/event quiz add minecraft easy false Złoty kilof wydobędzie diament z rudy diamentu.`
+- Krótszy zapis to `/event quiz add false <treść>`. Pytanie trafi do kategorii ogólnej jako łatwe.
+- `/event quiz questions [strona]` pokazuje numery i odpowiedzi. `/event quiz set <numer> <true|false> [treść]` edytuje pytanie. `/event quiz remove <numer>` je usuwa.
+- `/event quiz stop` kończy sesję i przywraca graczy na miejsca sprzed wejścia.
+- `/krzywyitems hat <gracz> <random|mitra|kocie_uszka|weeb_blysk|weeb_spirale>` wydaje nakrycie graczowi online. `mitra` losuje jeden z trzech kolorów. Modele znajdują się w paczce `KrzywyMC-Tekstury-1.2.0.zip`.

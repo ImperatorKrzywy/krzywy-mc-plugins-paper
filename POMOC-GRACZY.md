@@ -40,3 +40,14 @@ postępu. Siedem odbiorów zamyka cykl. Ostatni daje 75 monet i 3 bilety.
 W `/gacha` jedno losowanie zużywa jeden bilet. Szansa na rzadką nagrodę
 wynosi 5%, a po dziewięciu zwykłych wynikach kolejny jest gwarantowanie
 rzadki. Każdy przedmiot trafia do `/shop claim`.
+
+## Quiz Prawda/Fałsz
+
+Wejdź przez `/event quiz join` w czasie zapisów. Na każde pytanie wybierz
+zielone pole PRAWDA albo czerwone FAŁSZ. Inni uczestnicy są ukryci do
+końca odliczania. Błędne pole opada po odsłonięciu odpowiedzi.
+
+Po odpadnięciu możesz odpowiadać z trybun przez klikalny czat albo przez
+`/event quiz true` i `/event quiz false`. Poprawne odpowiedzi z trybun
+dają po 5 monet i nie zmieniają miejsca. Za udział w co najmniej jednym
+pytaniu jest 75 monet raz na quiz. Kolejna runda przywraca wszystkich do gry.

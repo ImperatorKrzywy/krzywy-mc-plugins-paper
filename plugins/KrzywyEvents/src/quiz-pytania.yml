@@ -1,0 +1,21 @@
+questions:
+  - {category: minecraft, difficulty: easy, answer: true, text: 'Do nakarmienia wilków można użyć zgniłego mięsa.'}
+  - {category: minecraft, difficulty: easy, answer: false, text: 'Złoty kilof wydobędzie diament z rudy diamentu.'}
+  - {category: minecraft, difficulty: hard, answer: true, text: 'Jeden blok drogi w Netherze odpowiada ośmiu blokom w Overworldzie w poziomie.'}
+  - {category: minecraft, difficulty: hard, answer: false, text: 'Mending i Infinity można normalnie nałożyć na ten sam łuk w survivalu.'}
+  - {category: liturgia, difficulty: easy, answer: true, text: 'Adwent poprzedza Boże Narodzenie.'}
+  - {category: liturgia, difficulty: easy, answer: false, text: 'W Kościele katolickim wszystkie Msze odprawia się po łacinie.'}
+  - {category: liturgia, difficulty: hard, answer: true, text: 'Niedziela Gaudete to trzecia niedziela Adwentu.'}
+  - {category: liturgia, difficulty: hard, answer: false, text: 'Niedziela Palmowa przypada po Wielkanocy.'}
+  - {category: ogolna, difficulty: easy, answer: true, text: 'Trójkąt równoboczny ma trzy boki równej długości.'}
+  - {category: ogolna, difficulty: easy, answer: false, text: 'Litwa graniczy lądowo z Czechami.'}
+  - {category: ogolna, difficulty: hard, answer: true, text: 'Rok 2000 był przestępny w kalendarzu gregoriańskim.'}
+  - {category: ogolna, difficulty: hard, answer: false, text: 'W zapisie pozycyjnym liczba binarna 1010 to dziesiętnie dwanaście.'}
+  - {category: armia, difficulty: easy, answer: true, text: 'W Armii Krzywego można otworzyć lootbox bez płacenia poziomami XP.'}
+  - {category: armia, difficulty: easy, answer: false, text: 'Komenda /event watch działa wyłącznie w trakcie meczu PvP.'}
+  - {category: armia, difficulty: hard, answer: true, text: 'Dzienne nagrody za aktywną grę odbiera się przez /daily.'}
+  - {category: armia, difficulty: hard, answer: false, text: 'Każdy z labiryntów w świecie wydarzeń ma dokładnie jedną metę.'}
+  - {category: minecraft, difficulty: easy, answer: true, text: 'Łóżko wybucha przy próbie snu w Netherze.'}
+  - {category: minecraft, difficulty: hard, answer: false, text: 'Blaze spawnuje się naturalnie w Overworldzie nocą.'}
+  - {category: ogolna, difficulty: easy, answer: false, text: 'Kwadrat ma dokładnie trzy przekątne.'}
+  - {category: ogolna, difficulty: hard, answer: true, text: 'Liczba 29 jest liczbą pierwszą.'}

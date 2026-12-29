@@ -91,7 +91,7 @@ final class ClockRace implements Listener {
             player.sendMessage("Już czekasz na start. /event leave — wyjdź.");
             return;
         }
-        if (plugin.isPvpBusy(id) || plugin.isParkourBusy(id)) {
+        if (plugin.isPvpBusy(id) || plugin.isParkourBusy(id) || plugin.isClockBusy(id)) {
             player.sendMessage("Najpierw opuść inną rozgrywkę.");
             return;
         }
