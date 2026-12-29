@@ -18,6 +18,7 @@ final class ServerHelp {
                 line(sender, "/event watch [1|2|3]", "obejrzyj arenę lub trwającą walkę");
                 line(sender, "/event parkour", "Parkour dnia");
                 line(sender, "/event maze [1|2|3]", "wybierz labirynt lub wylosuj mapę");
+                line(sender, "/event join", "dołącz podczas zapisów do Wyścigu Zegara");
                 line(sender, "/event leave", "opuść kolejkę, mecz lub parkour");
                 line(sender, "/event exit", "wróć ze świata eventowego");
             }
@@ -73,6 +74,9 @@ final class ServerHelp {
         if (events) {
             line(sender, "/event start <scenariusz|random>", "uruchom zrzuty; np. mikolajki, zaopatrzenie, goraczka-zlota, blysk");
             line(sender, "/event start drops duration:30m interval:5m area:spawn", "własny zrzut. Możesz dopisać loot:<pula>, chest:remove|keep|10m i name:<tekst>");
+            line(sender, "/event start zegar", "otwórz zapisy do drużynowego Wyścigu Zegara");
+            line(sender, "/event start sylwester", "osobny mini-event z sylwestrowymi zrzutami");
+            line(sender, "/event stop zegar", "zakończ wyścig");
             line(sender, "/event status", "sprawdź aktywny zrzut");
             line(sender, "/event stop", "zakończ zrzut");
         }

@@ -172,7 +172,7 @@ final class ParkourEvent implements Listener {
             player.sendMessage("Już jesteś na trasie. Użyj /event opusc, żeby wyjść.");
             return true;
         }
-        if (plugin.isPvpBusy(id)) {
+        if (plugin.isPvpBusy(id) || plugin.isClockBusy(id)) {
             player.sendMessage("Najpierw opuść kolejkę albo arenę PvP.");
             return false;
         }

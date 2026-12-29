@@ -20,3 +20,16 @@ Ceny ustawia się w sekcji `sklep` pliku `plugins/KrzywyCoins/config.yml`.
 Zapis ofert, przesyłek i schowków jest w `plugins/KrzywyCoins/monety.yml`.
 Stare fizyczne lootboxy można dalej stawiać, otwierać komendą albo przenosić
 do wirtualnego schowka przez `/lootbox store`.
+
+
+## Sylwester i Nowy Rok
+
+- `/event start zegar` otwiera dwuminutowe zapisy do głównego Wyścigu Zegara. Wymaga
+  co najmniej dwóch graczy. Po zapisach Miedź i Szron jednocześnie startują na
+  dwóch równoległych trasach. Każda ma trzy sektory po cztery lampy. Pierwsza
+  drużyna, która uruchomi komplet, wygrywa. Limit rundy to 14 minut. Po limicie
+  wygrywa drużyna z większą liczbą zapalonych lamp, a przy równej liczbie jest remis.
+- `/event stop zegar` przerywa wyścig i odsyła uczestników.
+- `/event start sylwester` uruchamia osobno półgodzinny mini-event Ostatni Zrzut
+  Roku. Zrzuty przy spawnie pojawiają się co pięć minut, a po 20 minutach
+  następuje fala finałowa. Skrzynie są dostępne przez 12 minut od zrzutu.

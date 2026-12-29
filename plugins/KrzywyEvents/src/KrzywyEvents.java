@@ -31,8 +31,13 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
     private record Reward(Material material, int min, int max, int weight) {}
     private record Pool(List<Reward> rewards, int min, int max) {}
     private record Area(World world, int x, int z, int radius) {}
-    private record EventRun(String name, Area area, Pool pool, String policy, long end, long interval, long next) {
-        EventRun withNext(long value) { return new EventRun(name, area, pool, policy, end, interval, value); }
+    private record Finale(Pool pool, long at) {}
+    private record EventRun(String name, Area area, Pool pool, String policy, long end, long interval, long next,
+                            Finale finale) {
+        EventRun withNext(long value) { return new EventRun(name, area, pool, policy, end, interval, value, finale); }
+        EventRun afterFinale(long nextDrop) {
+            return new EventRun(name, area, pool, policy, end, interval, nextDrop, null);
+        }
     }
     private record Gift(Location location, long expires, boolean cleanupOnEnd) {}
     private static final Component EVENT_MENU_TITLE = Component.text("Wydarzenia KrzywegoMC", NamedTextColor.GOLD);
@@ -44,6 +49,7 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
     private File stateFile;
     private PvpArena pvpArena;
     private ParkourEvent parkourEvent;
+    private ClockRace clockRace;
 
     @Override public void onEnable() {
         saveDefaultConfig();
@@ -56,11 +62,14 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
         pvpArena.enable();
         parkourEvent = new ParkourEvent(this);
         parkourEvent.enable();
+        clockRace = new ClockRace(this);
+        clockRace.enable();
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getScheduler().runTaskTimer(this, this::tick, 20L, 20L);
     }
 
     @Override public void onDisable() {
+        if (clockRace != null) clockRace.stop();
         if (parkourEvent != null) parkourEvent.disable();
         if (pvpArena != null) pvpArena.disable();
         finish(false);
@@ -76,7 +85,7 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
                     || sender.hasPermission("krzywylootboxes.give")) choices.add("admin");
             }
         } else if (args.length == 1) {
-            choices.addAll(List.of("help", "lobby", "pvp", "watch", "parkour", "maze", "leave", "exit"));
+            choices.addAll(List.of("help", "lobby", "pvp", "watch", "parkour", "maze", "join", "leave", "exit"));
             if (admin) choices.addAll(List.of("start", "status", "stop"));
         } else if (args.length == 2 && args[0].equalsIgnoreCase("pvp")) {
             choices.addAll(List.of("1v1", "ffa", "teams"));
@@ -84,7 +93,7 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
             choices.addAll(List.of("1", "2", "3"));
         } else if (args.length >= 2 && args[0].equalsIgnoreCase("start") && admin) {
             if (args.length == 2) {
-                choices.addAll(List.of("random", "drops"));
+                choices.addAll(List.of("random", "drops", "zegar"));
                 var presets = getConfig().getConfigurationSection("presets");
                 if (presets != null) choices.addAll(presets.getKeys(false));
             } else if (matches(args[1], "drops", "zrzuty")) {
@@ -132,15 +141,27 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
             openEventMenu(player);
             return true;
         }
+        if (args.length == 1 && args[0].equalsIgnoreCase("join") && sender instanceof Player player) {
+            clockRace.join(player);
+            return true;
+        }
+        if (args.length == 1 && (args[0].equalsIgnoreCase("opusc") || args[0].equalsIgnoreCase("wyjdz"))
+            && sender instanceof Player player && clockRace.leave(player)) return true;
         if (parkourEvent != null && parkourEvent.handleCommand(sender, args)) return true;
         if (pvpArena != null && pvpArena.handleCommand(sender, args)) return true;
         if (!sender.hasPermission("krzywyevents.admin")) return true;
         try {
-            if (args.length == 1 && args[0].equalsIgnoreCase("stop")) {
-                if (active == null) sender.sendMessage("Żaden event nie trwa.");
-                else finish(true);
+            if (args.length == 2 && args[0].equalsIgnoreCase("start") && args[1].equalsIgnoreCase("zegar")) {
+                clockRace.start();
+            } else if (args.length == 2 && args[0].equalsIgnoreCase("stop") && args[1].equalsIgnoreCase("zegar")) {
+                clockRace.stop();
+                sender.sendMessage("Zakończono Wyścig Zegara.");
+            } else if (args.length == 1 && args[0].equalsIgnoreCase("stop")) {
+                if (active != null) finish(true);
+                else if (clockRace.isOpen()) clockRace.stop();
+                else sender.sendMessage("Żaden event nie trwa.");
             } else if (args.length == 1 && args[0].equalsIgnoreCase("status")) {
-                sender.sendMessage(active == null ? "Żaden event nie trwa."
+                sender.sendMessage(active == null ? clockRace.status()
                     : active.name + " — pozostało " + Math.max(0, (active.end - System.currentTimeMillis() + 999) / 1000) + " s.");
             } else if (args.length == 2 && args[0].equalsIgnoreCase("start")
                 && !matches(args[1], "drops", "zrzuty")) {
@@ -181,7 +202,7 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onEventCommand(org.bukkit.event.player.PlayerCommandPreprocessEvent event) {
         UUID id = event.getPlayer().getUniqueId();
-        if (!isParkourBusy(id) && (pvpArena == null || !pvpArena.isFighting(id))) return;
+        if (!isParkourBusy(id) && !isClockBusy(id) && (pvpArena == null || !pvpArena.isFighting(id))) return;
         String line = event.getMessage().substring(1).toLowerCase(Locale.ROOT);
         String label = line.split("\\s+", 2)[0];
         String root = label.substring(label.lastIndexOf(':') + 1);
@@ -196,14 +217,21 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
     }
 
     boolean isPvpBusy(UUID id) { return pvpArena != null && pvpArena.isBusy(id); }
+    boolean isClockBusy(UUID id) { return clockRace != null && clockRace.isBusy(id); }
     boolean isParkourBusy(UUID id) { return parkourEvent != null && parkourEvent.isParticipating(id); }
 
     void openEventMenu(Player player) {
         Inventory menu = Bukkit.createInventory(null, 9, EVENT_MENU_TITLE);
-        menu.setItem(1, menuItem(Material.NETHER_STAR, "Lobby eventowe", "Przejdź do lobby PvP i parkouru"));
-        menu.setItem(3, menuItem(Material.DIAMOND_SWORD, "Arena PvP", "Wybierz 1v1, FFA albo drużyny"));
-        menu.setItem(5, menuItem(Material.FEATHER, "Parkour dnia", "Trasa zmienia się po dniu z ukończeniem"));
-        menu.setItem(7, menuItem(Material.COMPASS, "Labirynt", "Trzy mapy i trzy zakończenia na każdej"));
+        boolean inLobby = pvpArena != null && pvpArena.inLobbyWorld(player);
+        menu.setItem(0, inLobby ? menuItem(Material.OAK_DOOR, "Wyjdź z lobby", "Wróć do miejsca, z którego przyszedłeś")
+            : menuItem(Material.NETHER_STAR, "Lobby eventowe", "Przejdź do świata wydarzeń"));
+        menu.setItem(2, menuItem(Material.DIAMOND_SWORD, "Arena PvP", "Wybierz 1v1, FFA albo drużyny"));
+        menu.setItem(3, menuItem(Material.SPYGLASS, "Widownia", "Obejrzyj mecz lub arenę"));
+        menu.setItem(4, menuItem(Material.FEATHER, "Parkour dnia", "Wskocz na trasę"));
+        menu.setItem(5, menuItem(Material.COMPASS, "Labirynt", "Wylosuj labirynt"));
+        menu.setItem(6, menuItem(Material.ENDER_CHEST, "Lootboxy", "Otwórz schowek"));
+        if (clockRace != null && clockRace.isAcceptingPlayers())
+            menu.setItem(8, menuItem(Material.CLOCK, "Wyścig Zegara", "Dołącz do drużyny w czasie zapisów"));
         player.openInventory(menu);
     }
 
@@ -219,20 +247,28 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
     @EventHandler public void onEventMenuClick(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player player) || !event.getView().title().equals(EVENT_MENU_TITLE)) return;
         event.setCancelled(true);
-        if (event.getClickedInventory() != event.getView().getTopInventory()) return;
-        if (event.getRawSlot() == 1 && pvpArena != null) {
+        Inventory menu = event.getView().getTopInventory();
+        if (event.getClickedInventory() != menu || !event.getClick().isLeftClick() || pvpArena == null) return;
+        String command = switch (event.getRawSlot()) {
+            case 0 -> pvpArena.inLobbyWorld(player) ? "event exit" : "event lobby";
+            case 2 -> "event pvp";
+            case 3 -> "event watch";
+            case 4 -> "event parkour";
+            case 5 -> "event maze";
+            case 6 -> "krzywylootboxes:lootbox storage";
+            case 8 -> clockRace.isAcceptingPlayers() ? "event join" : null;
+            default -> null;
+        };
+        if (command == null) return;
+        Bukkit.getScheduler().runTask(this, () -> {
+            if (!player.isOnline() || player.getOpenInventory().getTopInventory() != menu) return;
             player.closeInventory();
-            pvpArena.enterLobby(player);
-        } else if (event.getRawSlot() == 3 && pvpArena != null) {
-            player.closeInventory();
-            pvpArena.openMenu(player);
-        } else if (event.getRawSlot() == 5 && parkourEvent != null) {
-            player.closeInventory();
-            parkourEvent.enter(player);
-        } else if (event.getRawSlot() == 7) {
-            player.closeInventory();
-            player.performCommand("event labirynt");
-        }
+            pvpArena.tryPlayerCommand(player, command);
+        });
+    }
+
+    @EventHandler public void onEventMenuDrag(org.bukkit.event.inventory.InventoryDragEvent event) {
+        if (event.getView().title().equals(EVENT_MENU_TITLE)) event.setCancelled(true);
     }
 
     private Map<String, String> parse(String input) {
@@ -294,7 +330,13 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
         Pool pool = pool(options.getOrDefault("lup", "domyslny"));
         claimCheck();
         long now = System.currentTimeMillis();
-        active = new EventRun(name, area, pool, policy, now + length, interval, now);
+        Finale finale = null;
+        if (options.containsKey("final-pool")) {
+            long after = duration(options.getOrDefault("final-after", "20m"));
+            if (after >= length) throw new IllegalArgumentException("Finał musi rozpocząć się przed końcem eventu.");
+            finale = new Finale(pool(options.get("final-pool")), now + after);
+        }
+        active = new EventRun(name, area, pool, policy, now + length, interval, now, finale);
         Bukkit.broadcast(Component.text("🎁 " + name + " — event wystartował!"));
         tick();
     }
@@ -386,17 +428,28 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
                 removeGift(entry.getKey(), gift, chest);
             }
         }
-        if (active == null || now < active.next) return;
+        if (active == null) return;
         EventRun run = active;
-        active = run.withNext(now + run.interval);
+        Finale finale = run.finale;
+        boolean finalWave = finale != null && now >= finale.at;
+        if (!finalWave && now < run.next) return;
+        active = finalWave ? run.afterFinale(now + run.interval) : run.withNext(now + run.interval);
         if (Bukkit.getOnlinePlayers().isEmpty()) return;
         try {
-            Block target = findSpot(run.area, claimCheck());
-            if (target == null) {
-                getLogger().info("Pominięto zrzut: brak wolnego miejsca w załadowanych chunkach.");
-                return;
+            var claimed = claimCheck();
+            String title = finalWave ? run.name + " • Wielki Finał" : run.name;
+            Pool prizes = finalWave ? finale.pool : run.pool;
+            int attempts = finalWave ? 3 : 1;
+            for (int i = 0; i < attempts; i++) {
+                Block target = findSpot(run.area, claimed);
+                if (target == null) {
+                    getLogger().info("Pominięto zrzut: brak wolnego miejsca w załadowanych chunkach.");
+                    break;
+                }
+                place(run, title, prizes, target, now);
+                if (finalWave) run.area.world.spawnParticle(Particle.FIREWORK, target.getLocation().add(.5, 1.5, .5),
+                    60, .75, .85, .75, .12);
             }
-            place(run, target, now);
         } catch (IllegalArgumentException ex) {
             getLogger().warning(ex.getMessage());
             finish(true);
@@ -440,7 +493,7 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
         return false;
     }
 
-    private void place(EventRun run, Block target, long now) {
+    private void place(EventRun run, String title, Pool pool, Block target, long now) {
         String id = UUID.randomUUID().toString();
         boolean cleanOnEnd = run.policy.equals("usun");
         boolean keep = run.policy.equals("zostaw");
@@ -454,13 +507,13 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
         }
         target.setType(Material.CHEST, false);
         Chest chest = (Chest) target.getState();
-        chest.customName(Component.text(run.name));
+        chest.customName(Component.text(title));
         if (!keep) chest.getPersistentDataContainer().set(mark, PersistentDataType.STRING, id);
         chest.update(false, false);
         var inventory = chest.getBlockInventory();
         var random = ThreadLocalRandom.current();
-        var available = new ArrayList<>(run.pool.rewards);
-        int rolls = random.nextInt(run.pool.min, run.pool.max + 1);
+        var available = new ArrayList<>(pool.rewards);
+        int rolls = random.nextInt(pool.min, pool.max + 1);
         for (int slot = 0; slot < rolls; slot++) {
             int pick = random.nextInt(available.stream().mapToInt(Reward::weight).sum());
             int index = 0;
@@ -468,7 +521,7 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
             Reward reward = available.remove(index);
             inventory.setItem(slot, new ItemStack(reward.material, random.nextInt(reward.min, reward.max + 1)));
         }
-        Bukkit.broadcast(Component.text("🎁 " + run.name + " — " + run.area.world.getName() + " | X "
+        Bukkit.broadcast(Component.text("🎁 " + title + " — " + run.area.world.getName() + " | X "
             + target.getX() + ", Y " + target.getY() + ", Z " + target.getZ()));
     }
 

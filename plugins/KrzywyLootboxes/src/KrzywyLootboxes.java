@@ -37,6 +37,9 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
     private static final List<String> SPECIAL = List.of("kremowka", "holy_water", "holy_water_random", "grzegorz_florida");
 
     private final Map<UUID, org.bukkit.inventory.Inventory> displays = new HashMap<>();
+    private final Map<org.bukkit.inventory.Inventory, String> completedRolls = new HashMap<>();
+    private static final int AGAIN_SLOT = 6;
+    private static final int STORAGE_SLOT = 8;
 
     private NamespacedKey walletKey(String id) { return new NamespacedKey(this, "wallet/" + id); }
 
@@ -69,12 +72,23 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
         if (!(event.getWhoClicked() instanceof Player player)
             || displays.get(player.getUniqueId()) != event.getView().getTopInventory()) return;
         event.setCancelled(true);
-        if (!event.getView().title().equals(Component.text("Schowek lootboxów"))
-            || event.getClickedInventory() != event.getView().getTopInventory()
-            || !hasToken(event.getCurrentItem(), null) || !event.getClick().isLeftClick()) return;
-        String id = tokenId(event.getCurrentItem());
+        var menu = event.getView().getTopInventory();
+        if (event.getClickedInventory() != menu || !event.getClick().isLeftClick()) return;
+        String completed = completedRolls.get(menu);
+        int slot = event.getRawSlot();
+        boolean back = completed != null && slot == STORAGE_SLOT;
+        String id = back ? null : completed != null
+            ? slot == AGAIN_SLOT && event.getCurrentItem() != null ? completed : null
+            : event.getView().title().equals(Component.text("Schowek lootboxów")) && hasToken(event.getCurrentItem(), null)
+                ? tokenId(event.getCurrentItem()) : null;
+        if (!back && id == null) return;
         Bukkit.getScheduler().runTask(this, () -> {
-            if (player.getOpenInventory().getTopInventory() != event.getView().getTopInventory()) return;
+            if (!player.isOnline() || displays.get(player.getUniqueId()) != menu
+                || player.getOpenInventory().getTopInventory() != menu) return;
+            if (back) {
+                wallet(player);
+                return;
+            }
             try { open(player, id); }
             catch (IllegalArgumentException ex) { player.sendMessage(ex.getMessage()); }
         });
@@ -87,6 +101,7 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
 
     @EventHandler public void onDisplayClose(org.bukkit.event.inventory.InventoryCloseEvent event) {
         displays.remove(event.getPlayer().getUniqueId(), event.getInventory());
+        completedRolls.remove(event.getInventory());
     }
 
     @Override public void onDisable() {
@@ -134,6 +149,13 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
                     menu.setItem(18 + center, resultIcon(Material.LIME_STAINED_GLASS_PANE, "Wynik • wszystkie nagrody poniżej"));
                     for (int i = 0; i < Math.min(results.size(), 27); i++) menu.setItem(27 + i, results.get(i).clone());
                     if (results.size() > 27) menu.setItem(18, results.get(27).clone());
+                    completedRolls.put(menu, id);
+                    int remaining = count(player, id);
+                    for (ItemStack item : player.getInventory().getStorageContents())
+                        if (hasToken(item, id)) remaining += item.getAmount();
+                    if (remaining > 0) menu.setItem(AGAIN_SLOT,
+                        resultIcon(Material.LIME_DYE, "Otwórz następny • zostało " + remaining));
+                    menu.setItem(STORAGE_SLOT, resultIcon(Material.CHEST, "Wróć do schowka"));
                     player.playSound(player.getLocation(), org.bukkit.Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.4f);
                 } else {
                     player.playSound(player.getLocation(), org.bukkit.Sound.UI_BUTTON_CLICK, 0.27f, 1.2f);

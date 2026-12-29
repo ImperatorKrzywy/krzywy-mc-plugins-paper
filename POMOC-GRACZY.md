@@ -4,13 +4,14 @@ W grze wpisz `/serverhelp`. Kategorie są klikalne.
 
 | Komenda | Co robi |
 |---|---|
-| `/event`, `/event lobby` | Menu wydarzeń i wejście do lobby z klikalnymi obiektami. |
+| `/event`, `/event lobby` | Menu wydarzeń. Po wejściu do lobby otwiera się samo. |
 | `/event pvp <1v1\|ffa\|teams>` | Zapisuje do kolejki na arenę. |
 | `/event watch [1\|2\|3]` | Przenosi na widownię wybranej areny, również między meczami. |
 | `/event parkour` | Włącza Parkour dnia. Trasy zmieniają układ i motyw. |
 | `/event maze [1\|2\|3]` | Wybiera labirynt. Bez numeru losuje mapę. Trzy większe układy mają komnaty, skróty i po trzy mety. |
+| `/event join` | Zapisuje do drużynowego Wyścigu Zegara podczas zapisów. |
 | `/event leave`, `/event exit` | Opuszcza rozgrywkę lub świat eventów. |
-| `/lootbox`, `/lootbox open <typ>` | Otwiera schowek lub uruchamia ruletkę. Schowek otworzysz też, klikając skrzynię monumentu w lobby lub przy spawnie. |
+| `/lootbox`, `/lootbox open <typ>` | Otwiera schowek lub uruchamia ruletkę. Po wyniku możesz od razu otworzyć następną skrzynkę. Schowek otworzysz też, klikając skrzynię monumentu w lobby lub przy spawnie. |
 | `/lootbox store` | Przenosi trzymany stos fizycznych skrzynek do schowka. |
 | `/lootbox month`, `/lootbox oktawa` | Pokazuje miesięczny postęp lub daty Oktawy i gwarancję nagrody. |
 | `/coins`, `/coins top`, `/coins playtime` | Saldo, ranking monet i aktywny czas gry. |

@@ -130,7 +130,7 @@ final class PvpArena implements Listener {
             return true;
         }
         if (args[0].equalsIgnoreCase("lobby") && sender instanceof Player player) {
-            enterLobby(player);
+            openLobby(player);
             return true;
         }
         if (args[0].equalsIgnoreCase("wyjdz") && sender instanceof Player player) {
@@ -453,8 +453,8 @@ final class PvpArena implements Listener {
             return;
         }
         UUID id = player.getUniqueId();
-        if (plugin.isParkourBusy(id)) {
-            player.sendMessage("Najpierw opuść Parkour dnia.");
+        if (plugin.isParkourBusy(id) || plugin.isClockBusy(id)) {
+            player.sendMessage("Najpierw opuść bieżącą rozgrywkę.");
             return;
         }
         if (playerMatch.containsKey(id)) {
@@ -726,7 +726,10 @@ final class PvpArena implements Listener {
             Bukkit.getScheduler().runTask(plugin, () -> {
                 if (!player.isOnline() || !isInsidePortal(player.getLocation())) return;
                 if (lobbyWorld == null) plugin.openEventMenu(player);
-                else enterLobby(player);
+                else {
+                    var from = event.getFrom();
+                    if (enterLobby(player, from)) plugin.openEventMenu(player);
+                }
             });
         }
         if (!playerMatch.containsKey(player.getUniqueId())) return;
@@ -736,26 +739,31 @@ final class PvpArena implements Listener {
         }
     }
 
-    void enterLobby(Player player) {
+    boolean inLobbyWorld(Player player) { return player.getWorld() == lobbyWorld; }
+
+    private void openLobby(Player player) {
+        if (enterLobby(player, player.getLocation())) plugin.openEventMenu(player);
+    }
+
+    private boolean enterLobby(Player player) { return enterLobby(player, player.getLocation()); }
+
+    private boolean enterLobby(Player player, Location from) {
         UUID id = player.getUniqueId();
         if (lobbyWorld == null) {
             player.sendMessage("Lobby eventowe jest niedostępne.");
-            return;
+            return false;
         }
-        if (playerMatch.containsKey(id) || plugin.isParkourBusy(id)) {
+        if (playerMatch.containsKey(id) || plugin.isParkourBusy(id) || plugin.isClockBusy(id)) {
             player.sendMessage("Najpierw opuść mecz lub parkour.");
-            return;
+            return false;
         }
-        Location from = player.getLocation();
-        if (player.teleport(EventWorld.lobby(lobbyWorld)) && from.getWorld() != lobbyWorld)
-            lobbyReturns.put(id, from);
-        if (player.getWorld() == lobbyWorld) {
-            player.sendMessage("Lobby eventowe • wybierz PvP, parkour lub powrót klikając obiekty w lobby.");
-        }
+        if (!player.teleport(EventWorld.lobby(lobbyWorld))) return false;
+        if (from.getWorld() != lobbyWorld) lobbyReturns.put(id, from);
+        return true;
     }
 
     private void enterMaze(Player player, int index) {
-        if (lobbyWorld == null || isBusy(player.getUniqueId()) || plugin.isParkourBusy(player.getUniqueId())) {
+        if (lobbyWorld == null || isBusy(player.getUniqueId()) || plugin.isParkourBusy(player.getUniqueId()) || plugin.isClockBusy(player.getUniqueId())) {
             player.sendMessage("Labirynt jest niedostępny podczas kolejki lub innej rozgrywki.");
             return;
         }
@@ -768,7 +776,7 @@ final class PvpArena implements Listener {
             player.sendMessage("Widownie są chwilowo niedostępne.");
             return;
         }
-        if (isBusy(player.getUniqueId()) || plugin.isParkourBusy(player.getUniqueId())) {
+        if (isBusy(player.getUniqueId()) || plugin.isParkourBusy(player.getUniqueId()) || plugin.isClockBusy(player.getUniqueId())) {
             player.sendMessage("Najpierw opuść kolejkę lub rozgrywkę.");
             return;
         }
@@ -838,7 +846,7 @@ final class PvpArena implements Listener {
         tryPlayerCommand(player, "krzywylootboxes:lootbox storage");
     }
 
-    private void tryPlayerCommand(Player player, String command) {
+    void tryPlayerCommand(Player player, String command) {
         var event = new org.bukkit.event.player.PlayerCommandPreprocessEvent(player, "/" + command);
         Bukkit.getPluginManager().callEvent(event);
         if (!event.isCancelled() && event.getMessage().startsWith("/") && event.getMessage().length() > 1)

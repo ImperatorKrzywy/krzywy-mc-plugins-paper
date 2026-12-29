@@ -41,7 +41,41 @@ pools:
       - {item: DIAMOND, min: 1, max: 3, weight: 8}
       - {item: NETHERITE_SCRAP, min: 1, max: 1, weight: 1}
 
+  sylwester:
+    min-rolls: 4
+    max-rolls: 6
+    items:
+      - {item: FIREWORK_ROCKET, min: 8, max: 24, weight: 70}
+      - {item: GOLDEN_CARROT, min: 8, max: 16, weight: 65}
+      - {item: EXPERIENCE_BOTTLE, min: 6, max: 16, weight: 50}
+      - {item: GOLD_INGOT, min: 4, max: 10, weight: 40}
+      - {item: GLOWSTONE_DUST, min: 8, max: 20, weight: 40}
+      - {item: DIAMOND, min: 1, max: 3, weight: 14}
+      - {item: GOLDEN_APPLE, min: 1, max: 2, weight: 10}
+      - {item: NETHERITE_SCRAP, min: 1, max: 1, weight: 3}
+  final-sylwestrowy:
+    min-rolls: 5
+    max-rolls: 6
+    items:
+      - {item: FIREWORK_ROCKET, min: 16, max: 32, weight: 70}
+      - {item: EXPERIENCE_BOTTLE, min: 12, max: 24, weight: 60}
+      - {item: GOLD_INGOT, min: 8, max: 16, weight: 55}
+      - {item: DIAMOND, min: 2, max: 5, weight: 38}
+      - {item: GOLDEN_APPLE, min: 1, max: 3, weight: 32}
+      - {item: NETHERITE_SCRAP, min: 1, max: 2, weight: 12}
+      - {item: TOTEM_OF_UNDYING, min: 1, max: 1, weight: 8}
+      - {item: ENCHANTED_GOLDEN_APPLE, min: 1, max: 1, weight: 4}
+
 presets:
+  sylwester:
+    nazwa: Ostatni Zrzut Roku
+    czas: 30m
+    co: 5m
+    obszar: spawn
+    prezent: 12m
+    lup: sylwester
+    final-after: 20m
+    final-pool: final-sylwestrowy
   mikolajki: {nazwa: Prezenty Mikołaja, czas: 30m, co: 5m, obszar: spawn, prezent: usun}
   zaopatrzenie: {nazwa: Zrzut Armii Krzywego, czas: 20m, co: 3m, obszar: spawn, prezent: 7m, lup: zaopatrzenie}
   goraczka-zlota: {nazwa: Gorączka złota, czas: 15m, co: 4m, obszar: spawn, prezent: 6m, lup: kopalnia}
