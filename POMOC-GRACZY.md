@@ -4,13 +4,13 @@ W grze wpisz `/serverhelp`. Kategorie są klikalne.
 
 | Komenda | Co robi |
 |---|---|
-| `/event`, `/event lobby` | Menu wydarzeń i wejście do lobby z monumentem lootboxów. |
+| `/event`, `/event lobby` | Menu wydarzeń i wejście do lobby z klikalnymi obiektami. |
 | `/event pvp <1v1\|ffa\|teams>` | Zapisuje do kolejki na arenę. |
 | `/event watch` | Przenosi na widownię trwającego meczu na jednej z gotowych aren. |
-| `/event parkour` | Włącza Parkour dnia. |
+| `/event parkour` | Włącza Parkour dnia. Trasy zmieniają układ i motyw. |
 | `/event maze [1\|2\|3]` | Wybiera labirynt. Bez numeru losuje mapę. Każda mapa ma trzy mety. |
 | `/event leave`, `/event exit` | Opuszcza rozgrywkę lub świat eventów. |
-| `/lootbox`, `/lootbox open <typ>` | Otwiera schowek skrzynek lub losuje nagrody z wybranego typu. |
+| `/lootbox`, `/lootbox open <typ>` | Otwiera schowek lub uruchamia ruletkę. Schowek otworzysz też, klikając skrzynię monumentu w lobby lub przy spawnie. |
 | `/lootbox store` | Przenosi trzymany stos fizycznych skrzynek do schowka. |
 | `/lootbox month`, `/lootbox oktawa` | Pokazuje miesięczny postęp lub daty Oktawy i gwarancję nagrody. |
 | `/coins`, `/coins top`, `/coins playtime` | Saldo, ranking monet i aktywny czas gry. |

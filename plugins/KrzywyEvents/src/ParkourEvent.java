@@ -28,7 +28,28 @@ import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.plugin.java.JavaPlugin;
 
 final class ParkourEvent implements Listener {
-    private record Step(int x, int y, int z, Material material) {}
+    private record Step(int x, int y, int z, int rx, int rz, Material material) {
+        boolean contains(Location point) {
+            return Math.abs(point.getBlockX() - x) <= rx && Math.abs(point.getBlockZ() - z) <= rz
+                && point.getBlockY() == y + 1;
+        }
+    }
+
+    private enum Theme {
+        KORONY("Korony drzew", Material.MOSS_BLOCK, Material.OAK_PLANKS, Material.SPRUCE_LOG),
+        WIEZE("Basztowe schody", Material.STONE_BRICKS, Material.POLISHED_ANDESITE, Material.CRACKED_STONE_BRICKS),
+        MOSTY("Miedziane kładki", Material.CUT_COPPER, Material.DEEPSLATE_TILES, Material.WEATHERED_CUT_COPPER);
+
+        final String title;
+        final Material floor, accent, support;
+
+        Theme(String title, Material floor, Material accent, Material support) {
+            this.title = title;
+            this.floor = floor;
+            this.accent = accent;
+            this.support = support;
+        }
+    }
     private static final class Snapshot {
         ItemStack[] contents;
         ItemStack[] armor;
@@ -61,8 +82,9 @@ final class ParkourEvent implements Listener {
     private LocalDate rotationDate;
     private boolean clearedThisCycle;
     private boolean enabled;
+    private int layoutVersion;
     private List<Step> steps = List.of();
-    private final List<Material> materials = List.of(
+    private static final List<Material> LEGACY_MATERIALS = List.of(
         Material.SMOOTH_STONE, Material.MOSS_BLOCK, Material.OAK_PLANKS,
         Material.STONE_BRICKS, Material.QUARTZ_BLOCK, Material.COPPER_BLOCK
     );
@@ -100,8 +122,11 @@ final class ParkourEvent implements Listener {
         loadState();
         loadSnapshots();
         steps = makeCourse(seed);
-        if (!folderExisted || !stateFile.exists()) {
+        if (!folderExisted || !stateFile.exists() || layoutVersion < 2) {
+            if (folderExisted && stateFile.exists() && layoutVersion < 2) clearLegacyCourse(seed);
             buildCourse(steps);
+            world.save();
+            layoutVersion = 2;
             saveState();
         }
         processRotation(LocalDate.now(zone));
@@ -172,7 +197,8 @@ final class ParkourEvent implements Listener {
         player.setSaturation(20);
         player.setFallDistance(0);
         player.teleport(startLocation());
-        player.sendMessage(Component.text("Parkour dnia: ukończ trasę, by wylosować nagrodę. /event opusc — wyjście."));
+        player.sendMessage(Component.text("Parkour dnia • " + theme(seed).title
+            + " • Ukończ trasę, by wylosować nagrodę. /event leave — wyjście."));
         return true;
     }
 
@@ -235,49 +261,95 @@ final class ParkourEvent implements Listener {
         return result;
     }
 
+    private Theme theme(long routeSeed) {
+        return Theme.values()[Math.floorMod(routeSeed, Theme.values().length)];
+    }
+
     private List<Step> makeCourse(long routeSeed) {
-        Random random = new Random(routeSeed);
-        List<Step> result = new ArrayList<>();
-        int x = 0, z = 0, y = 100;
+        Theme style = theme(routeSeed);
+        List<Step> course = new ArrayList<>();
+        int x = 0, y = 100, z = 0, previousRadius = 4;
+        int direction = (routeSeed & 1) == 0 ? 1 : -1;
+        Random route = new Random(routeSeed);
         for (int i = 0; i < 20; i++) {
-            x += (i % 5 == 4) ? 6 : 5;
-            if (i % 3 == 2) {
-                int nextZ = z + (random.nextBoolean() ? 2 : -2);
-                z = Math.max(-6, Math.min(6, nextZ));
-            }
-            if (i % 4 == 3 && random.nextBoolean()) y++;
-            result.add(new Step(x, y, z, materials.get(Math.floorMod(i + (int) (routeSeed & 0x7fffffff), materials.size()))));
+            boolean finish = i == 19;
+            boolean checkpoint = (i + 1) % 4 == 0;
+            int rise = switch (style) {
+                case KORONY -> i % 6 == 2 ? 1 : i % 6 == 5 ? -1 : 0;
+                case WIEZE -> i % 8 < 4 ? 1 : -1;
+                case MOSTY -> i % 5 == 1 ? -1 : i % 5 == 4 ? 1 : 0;
+            };
+            int turn = switch (style) {
+                case KORONY -> i % 8 < 4 ? 1 : -1;
+                case WIEZE -> i % 4 == 1 ? 1 : i % 4 == 3 ? -1 : 0;
+                case MOSTY -> i % 6 == 1 || i % 6 == 2 ? 2 : i % 6 >= 4 ? -2 : 0;
+            };
+            int rx = finish ? 2 : checkpoint ? 1 : switch (style) {
+                case KORONY -> i % 3 == 0 ? 1 : 0;
+                case WIEZE -> i % 4 == 2 ? 0 : 1;
+                case MOSTY -> i % 3 == 1 ? 0 : 1;
+            };
+            int rz = finish ? 2 : checkpoint ? 1 : switch (style) {
+                case KORONY -> i % 3 == 2 ? 1 : 0;
+                case WIEZE -> 1;
+                case MOSTY -> i % 3 == 1 ? 2 : 0;
+            };
+            int gap = !finish && rise <= 0 && Math.abs(turn) <= 1 && route.nextInt(3) == 0 ? 2 : 1;
+            x += previousRadius + rx + gap + 1;
+            y += rise;
+            z += direction * turn;
+            Material floor = finish ? Material.GOLD_BLOCK : checkpoint ? style.accent : style.floor;
+            course.add(new Step(x, y, z, rx, rz, floor));
+            previousRadius = rx;
         }
-        return result;
+        return course;
     }
 
     private void buildCourse(List<Step> course) {
-        platform(0, 100, 0, 4, Material.POLISHED_BLACKSTONE);
-        for (Step step : course) platform(step.x, step.y, step.z, 1, step.material);
-        Step last = course.get(course.size() - 1);
-        platform(last.x + 5, last.y, last.z, 3, Material.GOLD_BLOCK);
+        platform(0, 100, 0, 4, 4, Material.POLISHED_BLACKSTONE);
+        Material support = theme(seed).support;
+        for (Step step : course) {
+            platform(step.x, step.y, step.z, step.rx, step.rz, step.material);
+            platform(step.x, step.y - 1, step.z, 0, 0, support);
+        }
         world.setSpawnLocation(0, 101, 0);
     }
 
     private void clearCourse(List<Step> course) {
-        removePlatform(0, 100, 0, 4);
-        for (Step step : course) removePlatform(step.x, step.y, step.z, 1);
-        if (!course.isEmpty()) {
-            Step last = course.get(course.size() - 1);
-            removePlatform(last.x + 5, last.y, last.z, 3);
+        platform(0, 100, 0, 4, 4, Material.AIR);
+        for (Step step : course) {
+            platform(step.x, step.y, step.z, step.rx, step.rz, Material.AIR);
+            if (world.getBlockAt(step.x, step.y - 1, step.z).getType() == theme(seed).support)
+                platform(step.x, step.y - 1, step.z, 0, 0, Material.AIR);
         }
     }
 
-    private void platform(int centerX, int y, int centerZ, int radius, Material material) {
-        for (int x = centerX - radius; x <= centerX + radius; x++)
-            for (int z = centerZ - radius; z <= centerZ + radius; z++)
-                world.getBlockAt(x, y, z).setType(material, false);
+    private void clearLegacyCourse(long routeSeed) {
+        Random random = new Random(routeSeed);
+        platform(0, 100, 0, 4, 4, Material.AIR);
+        int x = 0, z = 0, y = 100;
+        for (int i = 0; i < 20; i++) {
+            x += i % 5 == 4 ? 6 : 5;
+            if (i % 3 == 2) z = Math.clamp(z + (random.nextBoolean() ? 2 : -2), -6, 6);
+            if (i % 4 == 3 && random.nextBoolean()) y++;
+            Material expected = LEGACY_MATERIALS.get(Math.floorMod(i + (int) (routeSeed & 0x7fffffff), LEGACY_MATERIALS.size()));
+            clearLegacyPlatform(x, y, z, 1, expected);
+        }
+        clearLegacyPlatform(x + 5, y, z, 3, Material.GOLD_BLOCK);
     }
 
-    private void removePlatform(int centerX, int y, int centerZ, int radius) {
+    private void clearLegacyPlatform(int centerX, int y, int centerZ, int radius, Material expected) {
         for (int x = centerX - radius; x <= centerX + radius; x++)
-            for (int z = centerZ - radius; z <= centerZ + radius; z++)
-                world.getBlockAt(x, y, z).setType(Material.AIR, false);
+            for (int z = centerZ - radius; z <= centerZ + radius; z++) {
+                var block = world.getBlockAt(x, y, z);
+                if (block.getType() == expected) block.setType(Material.AIR, false);
+            }
+    }
+
+    private void platform(int centerX, int y, int centerZ, int rx, int rz, Material material) {
+        for (int x = centerX - rx; x <= centerX + rx; x++)
+            for (int z = centerZ - rz; z <= centerZ + rz; z++)
+                world.getBlockAt(x, y, z).setType(material, false);
     }
 
     @EventHandler public void onMove(PlayerMoveEvent event) {
@@ -296,8 +368,7 @@ final class ParkourEvent implements Listener {
         int next = progress.getOrDefault(id, 0);
         if (next >= steps.size()) return;
         Step target = steps.get(next);
-        if (Math.abs(to.getBlockX() - target.x) <= 1 && Math.abs(to.getBlockZ() - target.z) <= 1
-            && to.getBlockY() == target.y + 1) {
+        if (target.contains(to)) {
             progress.put(id, next + 1);
             if ((next + 1) % 4 == 0) checkpoints.put(id, next);
             player.sendMessage("Punkt kontrolny " + (next + 1) + "/" + steps.size() + ".");
@@ -411,7 +482,10 @@ final class ParkourEvent implements Listener {
                 }
             }
             clearCourse(steps);
-            seed = new Random().nextLong();
+            Theme previous = theme(seed);
+            var random = new Random();
+            do { seed = random.nextLong(); }
+            while (theme(seed) == previous);
             cycle++;
             steps = makeCourse(seed);
             buildCourse(steps);
@@ -431,6 +505,7 @@ final class ParkourEvent implements Listener {
             clearedThisCycle = false;
             return;
         }
+        layoutVersion = data.getInt("layout-version", 1);
         seed = data.getLong("seed", new Random().nextLong());
         cycle = Math.max(1, data.getLong("cycle", 1));
         try { rotationDate = LocalDate.parse(data.getString("rotation-date")); }
@@ -442,6 +517,7 @@ final class ParkourEvent implements Listener {
     private void saveState() {
         YamlConfiguration data = new YamlConfiguration();
         data.set("seed", seed);
+        data.set("layout-version", layoutVersion);
         data.set("cycle", cycle);
         data.set("rotation-date", rotationDate == null ? LocalDate.now(zone).toString() : rotationDate.toString());
         data.set("cleared-this-cycle", clearedThisCycle);

@@ -79,6 +79,7 @@ final class PvpArena implements Listener {
     private List<EventWorld.Arena> generatedArenas = List.of();
     private final Map<UUID, Location> lobbyReturns = new HashMap<>();
     private World lobbyWorld;
+    private Location spawnLootbox;
     private int nextArena;
     private EventWorld.Arena currentArena;
     private List<ItemStack> kit = List.of();
@@ -184,6 +185,7 @@ final class PvpArena implements Listener {
             }
         }
         configureEntryPortal();
+        spawnLootbox = SpawnLootbox.prepare(plugin);
         spawns = new ArrayList<>();
         for (Map<?, ?> spawn : cfg.getMapList("pvp.arena.spawns")) {
             double x = number(spawn.get("x"), Double.NaN);
@@ -745,7 +747,7 @@ final class PvpArena implements Listener {
         if (player.teleport(EventWorld.lobby(lobbyWorld)) && from.getWorld() != lobbyWorld)
             lobbyReturns.put(id, from);
         if (player.getWorld() == lobbyWorld) {
-            player.sendMessage("Lobby eventowe • wybierz PvP, parkour lub powrót na tabliczkach.");
+            player.sendMessage("Lobby eventowe • wybierz PvP, parkour lub powrót klikając obiekty w lobby.");
         }
     }
 
@@ -791,32 +793,27 @@ final class PvpArena implements Listener {
         if (player.teleport(destination)) lobbyReturns.remove(id);
     }
 
-    @EventHandler public void onLobbySign(PlayerInteractEvent event) {
+    @EventHandler public void onEventStation(PlayerInteractEvent event) {
         Block block = event.getClickedBlock();
-        if (block == null || block.getWorld() != lobbyWorld
-            || event.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK
-            || event.getHand() != EquipmentSlot.HAND
-            || block.getType() != Material.SPRUCE_SIGN
-            || block.getY() != EventWorld.FLOOR + 1) return;
+        if (block == null || event.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK
+            || event.getHand() != EquipmentSlot.HAND) return;
         Player player = event.getPlayer();
-        if (block.getZ() == -11) {
+        if (SpawnLootbox.matches(block, spawnLootbox, plugin.getConfig().getBoolean("event-world.spawn-lootbox.north"))) {
             event.setCancelled(true);
-            switch (block.getX()) {
-                case -8 -> openMenu(player);
-                case 0 -> plugin.enterParkour(player);
-                case 8 -> leaveLobby(player);
-            }
-        } else if (block.getX() == -11 && block.getZ() == 6) {
-            event.setCancelled(true);
-            player.performCommand("event labirynt");
-        } else if (block.getX() == -11 && block.getZ() == -2) {
-            event.setCancelled(true);
-            spectate(player);
-        } else if (block.getX() == 11 && block.getZ() == 6) {
-            event.setCancelled(true);
-            if (Bukkit.getPluginManager().isPluginEnabled("KrzywyLootboxes"))
-                player.performCommand("krzywylootboxes:lootbox schowek");
-            else player.sendMessage("Schowek lootboxów chwilowo niedostępny.");
+            SpawnLootbox.open(player);
+            return;
+        }
+        if (block.getWorld() != lobbyWorld) return;
+        LobbyStation station = LobbyStation.matching(block);
+        if (station == null) return;
+        event.setCancelled(true);
+        switch (station) {
+            case PVP -> openMenu(player);
+            case PARKOUR -> plugin.enterParkour(player);
+            case EXIT -> leaveLobby(player);
+            case MAZE -> player.performCommand("event labirynt");
+            case WATCH -> spectate(player);
+            case LOOTBOX -> SpawnLootbox.open(player);
         }
     }
 

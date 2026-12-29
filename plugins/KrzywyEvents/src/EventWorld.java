@@ -21,7 +21,7 @@ import net.kyori.adventure.text.Component;
 final class EventWorld {
     static final String NAME = "krzywy_eventy";
     static final int FLOOR = 80;
-    private static final int LAYOUT_VERSION = 2;
+    private static final int LAYOUT_VERSION = 3;
 
     record Arena(String name, int center, List<Location> spawns) {}
 
@@ -59,9 +59,12 @@ final class EventWorld {
                 buildLobby(world);
                 for (Theme theme : THEMES) buildArena(world, theme);
             }
-            buildMonument(world);
-            for (Theme theme : THEMES) buildGallery(world, theme);
-            MazeEvent.build(world);
+            if (previous == null || previous < 2) {
+                buildMonument(world);
+                for (Theme theme : THEMES) buildGallery(world, theme);
+                MazeEvent.build(world);
+            }
+            LobbyStation.install(world);
             data.set(key, PersistentDataType.INTEGER, LAYOUT_VERSION);
             world.save();
         }
@@ -92,13 +95,6 @@ final class EventWorld {
             fill(world, x - 2, FLOOR + 5, -11, x + 2, FLOOR + 5, -11, Material.RED_NETHER_BRICKS);
             set(world, x, FLOOR + 4, -11, Material.SEA_LANTERN);
         }
-        sign(world, -8, "ARENA PvP", "1v1 · FFA · team");
-        sign(world, 0, "PARKOUR DNIA", "Kliknij, aby wejść");
-        sign(world, 8, "POWRÓT", "Kliknij, aby wyjść");
-    }
-
-    private static void sign(World world, int x, String title, String action) {
-        signAt(world, x, FLOOR + 1, -11, title, action);
     }
 
     static void signAt(World world, int x, int y, int z, String title, String action) {
@@ -119,9 +115,6 @@ final class EventWorld {
         fill(world, 9, FLOOR, 2, 13, FLOOR, 7, Material.GILDED_BLACKSTONE);
         fill(world, 10, FLOOR + 1, 3, 12, FLOOR + 1, 5, Material.POLISHED_BLACKSTONE_BRICKS);
         set(world, 11, FLOOR + 2, 4, Material.ENDER_CHEST);
-        signAt(world, 11, FLOOR + 1, 6, "LOOTBOXY", "Otwórz schowek");
-        signAt(world, -11, FLOOR + 1, 6, "LABIRYNT", "1, 2 lub 3");
-        signAt(world, -11, FLOOR + 1, -2, "WIDOWNIA", "Oglądaj PvP");
     }
 
     private static void buildGallery(World world, Theme theme) {

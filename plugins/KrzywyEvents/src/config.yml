@@ -50,6 +50,10 @@ presets:
 # Gotowe lobby i trzy areny powstają automatycznie przy pierwszym uruchomieniu.
 event-world:
   enabled: true
+  spawn-lootbox:
+    enabled: true
+    # Współrzędne wolnego miejsca przy spawnie plugin zapisze po zbudowaniu monumentu.
+    world: ''
 
 # Opcjonalnie wpisz własny świat i przynajmniej dwa spawny, by użyć własnej areny.
 pvp:

@@ -96,28 +96,67 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
         }
     }
 
-    private void showRoll(Player player, String id, List<ItemStack> results, Box box) {
+    private void showRoll(Player player, String id, List<ItemStack> results, Box box, Component summary) {
         if (results.isEmpty()) return;
-        ItemStack[] first = results.stream().limit(36).toArray(ItemStack[]::new);
-        var menu = Bukkit.createInventory(null, 36, Component.text(name(id)));
+        var menu = Bukkit.createInventory(null, 54, Component.text(name(id)));
         player.openInventory(menu);
         displays.put(player.getUniqueId(), menu);
-        var scheduler = Bukkit.getScheduler();
-        for (int step = 0; step < 8; step++) {
-            scheduler.runTaskLater(this, () -> {
-                if (displays.get(player.getUniqueId()) != menu) return;
-                for (int i = 0; i < Math.min(first.length, menu.getSize()); i++) {
-                    var random = ThreadLocalRandom.current();
-                    menu.setItem((13 + i) % menu.getSize(), box.rewards.get(random.nextInt(box.rewards.size())).item.clone());
-                }
-            }, step * 4L + 1);
+
+        var previews = new ArrayList<ItemStack>();
+        box.rewards.forEach(reward -> previews.add(reward.item));
+        if (id.equals(OCTAVE)) {
+            SPECIAL.forEach(item -> previews.add(octaveIcon(item)));
+            if (Bukkit.getPluginManager().isPluginEnabled("KrzywyCoins"))
+                previews.add(resultIcon(Material.GOLD_NUGGET, "10 KrzywyCoins"));
+        } else {
+            double chance = getConfig().getDouble("boxes." + id + ".jackpot-percent");
+            if (chance > 0 && chance <= 100) previews.add(jackpot());
         }
-        scheduler.runTaskLater(this, () -> {
-            if (displays.get(player.getUniqueId()) != menu) return;
-            menu.clear();
-            for (int i = 0; i < first.length; i++) menu.setItem((13 + i) % menu.getSize(), first[i]);
-            player.playSound(player.getLocation(), org.bukkit.Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.4f);
-        }, 36L);
+
+        final int steps = 20;
+        final int center = 4;
+        ItemStack[] strip = new ItemStack[steps + 9];
+        var random = ThreadLocalRandom.current();
+        for (int i = 0; i < strip.length; i++) strip[i] = previews.get(random.nextInt(previews.size()));
+        strip[steps + center] = results.getFirst();
+
+        var marker = resultIcon(Material.YELLOW_STAINED_GLASS_PANE, "Tutaj zatrzyma się losowanie");
+        menu.setItem(center, marker);
+        menu.setItem(18 + center, marker);
+        long delay = 1;
+        for (int frame = 0; frame <= steps; frame++) {
+            int offset = frame;
+            Bukkit.getScheduler().runTaskLater(this, () -> {
+                if (offset == steps && player.isOnline()) player.sendMessage(summary);
+                if (displays.get(player.getUniqueId()) != menu) return;
+                for (int slot = 0; slot < 9; slot++) menu.setItem(9 + slot, strip[offset + slot].clone());
+                if (offset == steps) {
+                    menu.setItem(18 + center, resultIcon(Material.LIME_STAINED_GLASS_PANE, "Wynik • wszystkie nagrody poniżej"));
+                    for (int i = 0; i < Math.min(results.size(), 27); i++) menu.setItem(27 + i, results.get(i).clone());
+                    if (results.size() > 27) menu.setItem(18, results.get(27).clone());
+                    player.playSound(player.getLocation(), org.bukkit.Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.4f);
+                } else {
+                    player.playSound(player.getLocation(), org.bukkit.Sound.UI_BUTTON_CLICK, 0.27f, 1.2f);
+                }
+            }, delay);
+            delay += frame < 10 ? 1 : 2 + (frame - 10) / 2;
+        }
+    }
+
+    private ItemStack jackpot() {
+        var pick = resultIcon(Material.NETHERITE_PICKAXE, "Kilof Przegięcia");
+        pick.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.EFFICIENCY, 15);
+        pick.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.UNBREAKING, 5);
+        return pick;
+    }
+
+    private ItemStack octaveIcon(String id) {
+        return switch (id) {
+            case "kremowka" -> resultIcon(Material.PUMPKIN_PIE, "Kremówka");
+            case "holy_water" -> resultIcon(Material.POTION, "Woda Święcona");
+            case "holy_water_random" -> resultIcon(Material.POTION, "Losowa Woda Święcona");
+            default -> resultIcon(Material.HONEY_BOTTLE, "Napój Grzegorza Florydy");
+        };
     }
 
     private ItemStack resultIcon(Material material, String display) {
@@ -430,18 +469,12 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
         }
         double chance = getConfig().getDouble("boxes." + id + ".jackpot-percent");
         if (chance > 0 && chance <= 100 && random.nextDouble(100) < chance) {
-            var pick = new ItemStack(Material.NETHERITE_PICKAXE);
-            var meta = pick.getItemMeta();
-            meta.displayName(Component.text("Kilof Przegięcia"));
-            pick.setItemMeta(meta);
-            pick.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.EFFICIENCY, 15);
-            pick.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.UNBREAKING, 5);
+            var pick = jackpot();
             deliver(player, pick);
             results.add(pick);
             summary.add("JACKPOT: Kilof Przegięcia");
         }
-        player.sendMessage("🎁 " + name(id) + " — " + summary);
-        showRoll(player, id, results, box);
+        showRoll(player, id, results, box, Component.text("🎁 " + name(id) + " — " + summary));
     }
 
     private void checkOctaveItems(String id) {
@@ -471,31 +504,22 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
                 return;
             }
             data.set(pity, PersistentDataType.INTEGER, 0);
-            String display = switch (item) {
-                case "kremowka" -> "Kremówka";
-                case "holy_water" -> "Woda Święcona";
-                case "holy_water_random" -> "Losowa Woda Święcona";
-                default -> "Napój Grzegorza Florydy";
-            };
-            player.sendMessage("Oktawowy Lootbox — specjalna nagroda! " + display);
-            showRoll(player, OCTAVE, List.of(resultIcon(switch (item) {
-                case "kremowka" -> Material.PUMPKIN_PIE;
-                case "holy_water", "holy_water_random" -> Material.POTION;
-                default -> Material.HONEY_BOTTLE;
-            }, display)), box);
+            ItemStack icon = octaveIcon(item);
+            showRoll(player, OCTAVE, List.of(icon), box,
+                Component.text("Oktawowy Lootbox — specjalna nagroda! ").append(icon.getItemMeta().displayName()));
         } else {
             data.set(pity, PersistentDataType.INTEGER, misses + 1);
             if (random.nextBoolean() && Bukkit.getPluginManager().isPluginEnabled("KrzywyCoins")
                     && Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "krzywycoins:monety daj " + player.getName() + " 10")) {
-                player.sendMessage("Oktawowy Lootbox — 10 KrzywyCoins.");
-                showRoll(player, OCTAVE, List.of(resultIcon(Material.GOLD_NUGGET, "10 KrzywyCoins")), box);
+                showRoll(player, OCTAVE, List.of(resultIcon(Material.GOLD_NUGGET, "10 KrzywyCoins")), box,
+                    Component.text("Oktawowy Lootbox — 10 KrzywyCoins."));
             } else {
                 int roll = random.nextInt(box.rewards.stream().mapToInt(Reward::weight).sum());
                 for (Reward reward : box.rewards) {
                     if (roll < reward.weight) {
                         deliver(player, reward.item.clone());
-                        showRoll(player, OCTAVE, List.of(reward.item.clone()), box);
-                        player.sendMessage("Oktawowy Lootbox — " + reward.item.getAmount() + " × " + reward.item.getType() + ".");
+                        showRoll(player, OCTAVE, List.of(reward.item.clone()), box,
+                            Component.text("Oktawowy Lootbox — " + reward.item.getAmount() + " × " + reward.item.getType() + "."));
                         break;
                     }
                     roll -= reward.weight;
