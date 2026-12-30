@@ -3,11 +3,11 @@ plugins {
 }
 
 val versions = mapOf(
-    "KrzywyEvents" to "1.7.0",
-    "KrzywyItems" to "1.3.0",
-    "KrzywyLootboxes" to "1.3.4",
+    "KrzywyEvents" to "1.7.1",
+    "KrzywyItems" to "1.3.1",
+    "KrzywyLootboxes" to "1.3.5",
     "KrzywyScoreboard" to "1.2.2",
-    "KrzywyCoins" to "1.3.1"
+    "KrzywyCoins" to "1.3.2"
 )
 
 subprojects {
@@ -39,4 +39,11 @@ subprojects {
         archiveVersion.set(project.version.toString())
         archiveClassifier.set("")
     }
+}
+
+project(":KrzywyCoins") {
+    dependencies { add("compileOnly", project(":KrzywyItems")) }
+}
+project(":KrzywyLootboxes") {
+    dependencies { add("compileOnly", project(":KrzywyItems")) }
 }

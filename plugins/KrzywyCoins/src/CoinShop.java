@@ -298,10 +298,29 @@ final class CoinShop implements Listener, org.bukkit.command.TabExecutor {
         Inventory inventory = Bukkit.createInventory(null, 27, Component.text("Oficjalny sklep Krzywego"));
         for (int i = 0; i < SPECIALS.size(); i++) {
             Special entry = SPECIALS.get(i);
-            inventory.setItem(i + 10, icon(entry.icon(), entry.label() + " • " + specialPrice(entry) + " monet"));
+            ItemStack preview = specialPreview(entry);
+            preview.editMeta(meta -> {
+                List<Component> lore = new ArrayList<>(meta.lore() == null ? List.of() : meta.lore());
+                lore.add(Component.text("Kup 1 sztukę • " + specialPrice(entry) + " monet"));
+                meta.lore(lore);
+            });
+            inventory.setItem(i + 10, preview);
         }
         inventory.setItem(26, icon(Material.ARROW, "Wróć na rynek"));
         show(player, new View(inventory, "specjalne", 0, List.of()));
+    }
+
+    private ItemStack specialPreview(Special entry) {
+        var provider = Bukkit.getPluginManager().getPlugin("KrzywyItems");
+        if (provider != null && provider.isEnabled() && provider instanceof com.imperatorkrzywy.krzywyitems.KrzywyItems items) {
+            try {
+                ItemStack preview = items.previewItem(entry.id());
+                if (preview != null) return preview;
+            } catch (NoSuchMethodError ignored) {
+                // Older KrzywyItems versions do not expose previews.
+            }
+        }
+        return icon(entry.icon(), entry.label());
     }
 
     private long specialPrice(Special entry) {

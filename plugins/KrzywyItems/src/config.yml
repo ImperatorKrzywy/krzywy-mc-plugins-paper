@@ -24,3 +24,20 @@ florida:
     interval-seconds: 3
     hits: 6
     hearts-per-hit: 1.5
+
+# ID modelu w dowolnej wgranej paczce zasobów. Puste pole = model domyślny.
+# Przykład: kremowka: inny_namespace:kremowka
+models:
+  holy_water: ''
+  holy_water_random: ''
+  kremowka: ''
+  grzegorz_florida: ''
+  mitra_zlota: ''
+  mitra_czerwona: ''
+  mitra_fioletowa: ''
+  kocie_uszka: ''
+  weeb_blysk: ''
+  weeb_spirale: ''
+
+headwear:
+  dynamic-light: true

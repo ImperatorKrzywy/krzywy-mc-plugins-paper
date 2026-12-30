@@ -54,10 +54,30 @@ final class EliteHeadwear {
         return true;
     }
 
+    ItemStack refresh(ItemStack item) {
+        if (item == null || item.getType() != Material.PAPER || !item.hasItemMeta()) return item;
+        ItemMeta meta = item.getItemMeta();
+        NamespacedKey model = meta.getItemModel();
+        if (model == null) return item;
+        String id = meta.getPersistentDataContainer().get(new NamespacedKey(plugin, "elite_headwear"),
+            org.bukkit.persistence.PersistentDataType.STRING);
+        if (id == null && model.getNamespace().equals(plugin.getName().toLowerCase(Locale.ROOT))
+            && IDS.subList(2, IDS.size()).contains(model.getKey())) return create(model.getKey());
+        if (id != null && !model.equals(plugin.modelFor(id, true))) {
+            ItemStack updated = item.clone();
+            meta.setItemModel(plugin.modelFor(id, true));
+            updated.setItemMeta(meta);
+            return updated;
+        }
+        return item;
+    }
+
     private ItemStack create(String id) {
         var item = new ItemStack(Material.PAPER);
         var meta = item.getItemMeta();
-        meta.setItemModel(new NamespacedKey(plugin, id));
+        meta.setItemModel(plugin.modelFor(id, true));
+        meta.getPersistentDataContainer().set(new NamespacedKey(plugin, "elite_headwear"),
+            org.bukkit.persistence.PersistentDataType.STRING, id);
         meta.setMaxStackSize(1);
         var equip = meta.getEquippable();
         equip.setSlot(EquipmentSlot.HEAD);
@@ -68,22 +88,19 @@ final class EliteHeadwear {
         List<String> effects = new ArrayList<>();
         switch (id) {
             case "kocie_uszka" -> {
-                name = "Kocie uszka Krzywej Korony";
+                name = "Kocie uszka z Konohy";
                 modifier(meta, Attribute.MOVEMENT_SPEED, .25, AttributeModifier.Operation.MULTIPLY_SCALAR_1);
                 modifier(meta, Attribute.SAFE_FALL_DISTANCE, 8, AttributeModifier.Operation.ADD_NUMBER);
                 effects.add("+25% szybkości · +8 bloków bezpiecznego spadania");
             }
             case "weeb_blysk" -> {
-                name = "Weeb okulary • Błysk";
-                modifier(meta, Attribute.ATTACK_DAMAGE, 5, AttributeModifier.Operation.ADD_NUMBER);
-                modifier(meta, Attribute.ATTACK_SPEED, .6, AttributeModifier.Operation.ADD_NUMBER);
-                effects.add("+5 obrażeń · +0,6 szybkości ataku");
+                name = "Weeb okulary #1";
+                effects.add("Świetlne soczewki · oświetlają teren w trybie survivalu");
             }
             case "weeb_spirale" -> {
-                name = "Weeb okulary • Spirale";
-                modifier(meta, Attribute.BLOCK_BREAK_SPEED, .60, AttributeModifier.Operation.MULTIPLY_SCALAR_1);
-                modifier(meta, Attribute.BLOCK_INTERACTION_RANGE, 1, AttributeModifier.Operation.ADD_NUMBER);
-                effects.add("+60% prędkości kopania · +1 blok zasięgu");
+                name = "Weeb okulary #2";
+                effects.add("Szczęście II–IV, zmienia się co 6000 ticków świata");
+                effects.add("Rudy · kilof bez Fortuny i Jedwabnego Dotyku");
             }
             default -> {
                 name = switch (id) {

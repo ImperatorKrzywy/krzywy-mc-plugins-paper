@@ -163,6 +163,15 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
     }
 
     private ItemStack octaveIcon(String id) {
+        var provider = Bukkit.getPluginManager().getPlugin("KrzywyItems");
+        if (provider != null && provider.isEnabled() && provider instanceof com.imperatorkrzywy.krzywyitems.KrzywyItems items) {
+            try {
+                ItemStack preview = items.previewItem(id);
+                if (preview != null) return preview;
+            } catch (NoSuchMethodError ignored) {
+                // Older KrzywyItems versions do not expose previews.
+            }
+        }
         return switch (id) {
             case "kremowka" -> resultIcon(Material.PUMPKIN_PIE, "Kremówka");
             case "holy_water" -> resultIcon(Material.POTION, "Woda Święcona");

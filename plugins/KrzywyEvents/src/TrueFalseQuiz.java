@@ -368,6 +368,10 @@ final class TrueFalseQuiz implements Listener {
             for (var extra : player.getInventory().addItem(book).values())
                 player.getWorld().dropItem(player.getLocation(), extra, drop -> drop.setOwner(player.getUniqueId()));
         }
+        if (rank == 1 && Bukkit.getPluginManager().isPluginEnabled("KrzywyItems")) {
+            Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
+                "krzywyitems:krzywyitems hat " + player.getName() + " random");
+        }
         if (rank <= 5 && Bukkit.getPluginManager().isPluginEnabled("KrzywyLootboxes")) {
             String type = rank == 1 ? "legendarna" : rank <= 3 ? "epicka" : "lepsza";
             Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "krzywylootboxes:lootbox give " + player.getName() + " " + type);

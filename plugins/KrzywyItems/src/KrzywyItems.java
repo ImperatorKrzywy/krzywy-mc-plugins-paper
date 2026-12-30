@@ -63,8 +63,7 @@ public final class KrzywyItems extends JavaPlugin implements Listener {
     private static final byte FLORIDA = 4;
     private NamespacedKey holyWaterKey;
     private NamespacedKey specialItemKey;
-    private NamespacedKey kremowkaModel;
-    private NamespacedKey floridaModel;
+    private final HeadwearEffects headwearEffects = new HeadwearEffects(this);
     private final Map<UUID, BukkitTask> choking = new HashMap<>();
     private Blessing standardBlessing;
     private List<Blessing> blessings;
@@ -74,8 +73,6 @@ public final class KrzywyItems extends JavaPlugin implements Listener {
     public void onEnable() {
         holyWaterKey = new NamespacedKey(this, "holy_water");
         specialItemKey = new NamespacedKey(this, "special_item");
-        kremowkaModel = new NamespacedKey(this, "kremowka");
-        floridaModel = new NamespacedKey(this, "grzegorz_florida");
         saveDefaultConfig();
         try {
             getConfig().options().copyDefaults(true);
@@ -89,6 +86,7 @@ public final class KrzywyItems extends JavaPlugin implements Listener {
         }
         Objects.requireNonNull(getCommand("krzywyitems")).setExecutor(this);
         getServer().getPluginManager().registerEvents(this, this);
+        headwearEffects.enable();
     }
 
     private Florida loadFlorida() {
@@ -253,6 +251,29 @@ public final class KrzywyItems extends JavaPlugin implements Listener {
         };
     }
 
+    NamespacedKey modelFor(String id, boolean builtIn) {
+        String configured = getConfig().getString("models." + id, "").strip();
+        NamespacedKey explicit = configured.isEmpty() ? null : NamespacedKey.fromString(configured);
+        return explicit != null ? explicit : builtIn ? new NamespacedKey(this, id) : null;
+    }
+
+    public ItemStack previewItem(String id) {
+        return switch (id) {
+            case "holy_water" -> createWater(STANDARD);
+            case "holy_water_random" -> createWater(RANDOM);
+            case "kremowka" -> createSpecialItem(KREMOWKA);
+            case "grzegorz_florida" -> createSpecialItem(FLORIDA);
+            default -> null;
+        };
+    }
+
+    void refreshHeadwear(Player player) {
+        var inv = player.getInventory();
+        var helmet = inv.getHelmet();
+        var refreshed = headwear.refresh(helmet);
+        if (refreshed != helmet) inv.setHelmet(refreshed);
+    }
+
     private ItemStack createWater(byte variant) {
         String name = itemName(variant);
         ItemStack bottle = new ItemStack(Material.POTION);
@@ -268,6 +289,8 @@ public final class KrzywyItems extends JavaPlugin implements Listener {
                 : describe(standardBlessing), NamedTextColor.GRAY)
         ));
         meta.getPersistentDataContainer().set(holyWaterKey, PersistentDataType.BYTE, variant);
+        NamespacedKey model = modelFor(random ? "holy_water_random" : "holy_water", false);
+        if (model != null) meta.setItemModel(model);
         bottle.setItemMeta(meta);
 
         return bottle;
@@ -277,7 +300,7 @@ public final class KrzywyItems extends JavaPlugin implements Listener {
         boolean isCake = variant == KREMOWKA;
         ItemStack item = new ItemStack(isCake ? Material.PUMPKIN_PIE : Material.POTION);
         var meta = item.getItemMeta();
-        meta.setItemModel(isCake ? kremowkaModel : floridaModel);
+        meta.setItemModel(modelFor(isCake ? "kremowka" : "grzegorz_florida", true));
         if (meta instanceof PotionMeta potion) {
             potion.setBasePotionType(PotionType.WATER);
             potion.setColor(Color.fromRGB(0xDB6D20));
@@ -399,6 +422,7 @@ public final class KrzywyItems extends JavaPlugin implements Listener {
 
     @Override
     public void onDisable() {
+        headwearEffects.disable();
         choking.values().forEach(BukkitTask::cancel);
         choking.clear();
     }

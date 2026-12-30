@@ -41,4 +41,21 @@ do wirtualnego schowka przez `/lootbox store`.
 - Krótszy zapis to `/event quiz add false <treść>`. Pytanie trafi do kategorii ogólnej jako łatwe.
 - `/event quiz questions [strona]` pokazuje numery i odpowiedzi. `/event quiz set <numer> <true|false> [treść]` edytuje pytanie. `/event quiz remove <numer>` je usuwa.
 - `/event quiz stop` kończy sesję i przywraca graczy na miejsca sprzed wejścia.
-- `/krzywyitems hat <gracz> <random|mitra|kocie_uszka|weeb_blysk|weeb_spirale>` wydaje nakrycie graczowi online. `mitra` losuje jeden z trzech kolorów. Modele znajdują się w paczce `KrzywyMC-Tekstury-1.2.0.zip`.
+- `/krzywyitems hat <gracz> <random|mitra|kocie_uszka|weeb_blysk|weeb_spirale>` wydaje nakrycie graczowi online. `mitra` losuje jeden z trzech kolorów. Modele znajdują się w paczce `KrzywyMC-Tekstury-1.2.1.zip`.
+
+### Nakrycia i źródło wyglądu
+
+W `plugins/KrzywyItems/config.yml` sekcja `models` przyjmuje identyfikatory
+`namespace:model` z dowolnej wgranej paczki. Puste pole pozostawia domyślny model.
+Model noszonego nakrycia aktualizuje się po założeniu. Przedmioty użytkowe
+otrzymują nowy model przy kolejnym wydaniu, zakupie lub losowaniu.
+Plik ZIP paczki możesz serwować z innego adresu. W `server.properties`
+uzupełnij odpowiednio `resource-pack` oraz `resource-pack-sha1`.
+
+`headwear.dynamic-light` steruje oświetleniem otoczenia przez Weeb okulary #1.
+Wersja paczki 1.2.1 zawiera rozjaśnione soczewki. Weeb okulary #2 podbijają
+łup z rud na kilofie bez Fortuny i Jedwabnego Dotyku. Siła efektu zmienia się
+między II a IV co 6000 ticków świata.
+
+Po ukończonym quizie każdy gracz na pierwszym miejscu losuje nakrycie niezależnie.
+Wylosowanie tego samego modelu przez kilku graczy jest możliwe.
