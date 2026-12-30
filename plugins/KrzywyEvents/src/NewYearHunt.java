@@ -48,6 +48,7 @@ final class NewYearHunt implements Listener {
     private final File file;
     private final Map<UUID, Member> members = new LinkedHashMap<>();
     private final Map<String, Drop> drops = new LinkedHashMap<>();
+    private final java.util.Set<UUID> spaceNotices = new java.util.HashSet<>();
     private final int[] score = new int[2];
     private Instant registration, start, end;
     private long nextWave;
@@ -92,7 +93,7 @@ final class NewYearHunt implements Listener {
             status(sender);
             return;
         }
-        if (action.equals("claim")) claim(player);
+        if (action.equals("claim")) claim(player, true);
         else join(player, action);
     }
 
@@ -163,6 +164,9 @@ final class NewYearHunt implements Listener {
                 announcedEnd = true;
                 if (save()) Bukkit.broadcastMessage("Polowanie na Skrzynie dobiegło końca • " + score[0] + " Miedź : "
                     + score[1] + " Szron. Nagrody: /event hunt claim.");
+            }
+            if (enabled && !stateError && !time.isBefore(end)) {
+                for (Player player : Bukkit.getOnlinePlayers()) claim(player, false);
             }
             return;
         }
@@ -258,24 +262,42 @@ final class NewYearHunt implements Listener {
             Bukkit.broadcastMessage(NAMES[drop.team] + " zdobywa punkt! Miedź " + score[0] + ":" + score[1] + " Szron.");
     }
 
-    private void claim(Player player) {
+    private void claim(Player player, boolean manual) {
         if (!enabled || stateError || Instant.now().isBefore(end)) {
-            player.sendMessage("Nagrody będą dostępne po zakończeniu Polowania.");
+            if (manual) player.sendMessage("Nagrody będą dostępne po zakończeniu Polowania.");
             return;
         }
         UUID id = player.getUniqueId();
         Member member = members.get(id);
         if (member == null || !member.played || member.claimed) {
-            player.sendMessage("Brak nagrody do odebrania. Udział zalicza otwarcie skrzyni własnej drużyny.");
+            if (manual) player.sendMessage("Brak nagrody do odebrania. Udział zalicza otwarcie skrzyni własnej drużyny.");
             return;
         }
         if (!Bukkit.getPluginManager().isPluginEnabled("KrzywyCoins")
             || !Bukkit.getPluginManager().isPluginEnabled("KrzywyItems")) {
-            player.sendMessage("Nagrody chwilowo niedostępne.");
+            if (manual) player.sendMessage("Nagrody chwilowo niedostępne.");
+            return;
+        }
+        if (plugin.isParkourBusy(id) || plugin.isClockBusy(id) || plugin.isPvpBusy(id)) {
+            if (manual) player.sendMessage("Nagrodę odbierzesz po wyjściu z bieżącej rozgrywki.");
             return;
         }
         boolean tie = score[0] == score[1];
         boolean won = score[member.team] > score[1 - member.team];
+        int xpBottles = won ? 18 : tie ? 12 : 8;
+        int free = 0;
+        for (ItemStack item : player.getInventory().getStorageContents()) {
+            if (item == null || item.getType().isAir()) free++;
+            else if (item.getType() == Material.EXPERIENCE_BOTTLE && !item.hasItemMeta())
+                xpBottles -= Math.max(0, item.getMaxStackSize() - item.getAmount());
+        }
+        int needed = (won ? 3 : 2) + (xpBottles > 0 ? 1 : 0);
+        if (free < needed) {
+            if (manual || spaceNotices.add(id))
+                player.sendMessage("Nagroda za Polowanie czeka. Zwolnij miejsce w ekwipunku, a odbierzesz ją automatycznie.");
+            return;
+        }
+        spaceNotices.remove(id);
         members.put(id, new Member(member.name, member.team, true, true));
         if (!save()) { player.sendMessage("Nie udało się potwierdzić odbioru."); return; }
         command("krzywycoins:monety nagroda " + id + " " + (won ? 300 : tie ? 240 : 180) + " polowanie-2026-27");

@@ -63,3 +63,7 @@ dopóki druga jej nie dogoni.
 Drużyny mają osobne skrzynie w każdej fali. Pierwsze otwarcie własnej skrzyni
 daje punkt drużynie, a każde osobiste otwarcie zalicza udział. Po evencie
 wpisz `/event hunt claim`, nawet jeśli nie było Cię na serwerze w chwili finału.
+
+Po zakończeniu Polowania nagroda trafia automatycznie do ekwipunku online,
+gdy jest miejsce. Gracze offline dostają ją po powrocie. Automatyczny odbiór
+czeka też na wyjście z osobnej rozgrywki. Komenda odbioru nadal działa.
