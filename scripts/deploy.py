@@ -1,5 +1,6 @@
 import base64
 import hashlib
+import json
 import os
 import posixpath
 import re
@@ -8,6 +9,8 @@ import sys
 import uuid
 from contextlib import contextmanager
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from urllib.parse import urlsplit
 from zipfile import ZipFile
 
 import paramiko
@@ -61,11 +64,114 @@ def connect():
             yield sftp
 
 
-def deploy(sftp, directory, candidates, apply):
+PACK_NAME = re.compile(r"KrzywyMC-Tekstury-([0-9]+(?:\.[0-9]+)*)\.zip")
+PROPERTIES_LIMIT = 1024 * 1024
+PACK_PROPERTY = re.compile(rb"^[ \t\f]*(resource-pack(?:-sha1)?)(?:[ \t\f]*[=:][ \t\f]*|[ \t\f]+)(.*)$")
+
+
+def newest_pack(directory):
+    assets = json.loads((directory / "release-assets.json").read_text(encoding="utf-8"))["assets"]
+    choices = []
+    for asset in assets:
+        match = PACK_NAME.fullmatch(asset["name"])
+        if match:
+            choices.append((release_version(match[1]), asset["name"], asset["url"]))
+    if not choices:
+        raise ValueError("Wydanie nie zawiera paczki KrzywyMC-Tekstury.")
+    choices.sort()
+    version, name, url = choices[-1]
+    if len(choices) > 1 and choices[-2][0] == version:
+        raise ValueError("Wydanie zawiera kilka paczek o tej samej wersji.")
+    repo = os.environ["GITHUB_REPOSITORY"]
+    tag = os.environ["RELEASE_TAG"].strip()
+    if url != f"https://github.com/{repo}/releases/download/{tag}/{name}":
+        raise ValueError("Adres paczki nie odpowiada plikowi ze wskazanego wydania.")
+    path = directory / name
+    with ZipFile(path) as pack:
+        if "pack.mcmeta" not in pack.namelist():
+            raise ValueError(f"{name} nie jest paczką zasobów.")
+    with path.open("rb") as file:
+        sha1 = hashlib.file_digest(file, "sha1").hexdigest()
+    return version, name, url, sha1
+
+
+def properties_lines(data):
+    entries = []
+    continuation = False
+    for line in data.splitlines(keepends=True):
+        body = line.rstrip(b"\r\n")
+        match = None if continuation else PACK_PROPERTY.fullmatch(body)
+        continued = (len(body) - len(body.rstrip(b"\\"))) % 2 == 1
+        if not continuation and body.lstrip(b" \t\f").startswith((b"#", b"!")):
+            continued = False
+        if match and continued:
+            raise ValueError("Wielowierszowa właściwość paczki w server.properties.")
+        entries.append((line, match))
+        continuation = continued
+    if continuation:
+        raise ValueError("Ostatnia linia server.properties wymaga dokończenia.")
+    return entries
+
+
+def updated_properties(data, pack):
+    version, name, url, sha1 = pack
+    entries = properties_lines(data)
+    current = {match[1]: match[2].strip() for _, match in entries if match}
+    current_url = current.get(b"resource-pack", b"").decode("latin-1")
+    current_version = PACK_NAME.fullmatch(posixpath.basename(urlsplit(current_url).path))
+    if current_version and release_version(current_version[1]) > version:
+        print(f"Pominięto {name}: serwer wskazuje nowszą paczkę.")
+        return data
+    changes = {b"resource-pack": url.encode("ascii"), b"resource-pack-sha1": sha1.encode("ascii")}
+    if (current.get(b"resource-pack-sha1") == changes[b"resource-pack-sha1"] and current_version
+            and release_version(current_version[1]) == version):
+        print(f"Już ustawiona: {name}")
+        return data
+
+    newline = b"\r\n" if b"\r\n" in data else b"\n"
+    result = []
+    found = set()
+    for line, match in entries:
+        if match:
+            key = match[1]
+            if key not in found:
+                ending = line[len(line.rstrip(b"\r\n")):]
+                result.append(key + b"=" + changes[key] + ending)
+                found.add(key)
+        else:
+            result.append(line)
+    for key, value in changes.items():
+        if key in found:
+            continue
+        if result and not result[-1].endswith((b"\r", b"\n")):
+            result.append(newline)
+        result.append(key + b"=" + value + newline)
+    print(f"Paczka zasobów: {name} → server.properties")
+    return b"".join(result)
+
+
+def append_pack_plan(sftp, directory, pack, staging, plan):
+    remote = posixpath.join(directory, "server.properties")
+    metadata = sftp.lstat(remote)
+    if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > PROPERTIES_LIMIT:
+        raise ValueError("server.properties musi być zwykłym plikiem w katalogu serwera.")
+    with sftp.open(remote, "rb") as file:
+        current = file.read(PROPERTIES_LIMIT + 1)
+    if len(current) > PROPERTIES_LIMIT:
+        raise ValueError("server.properties przekracza limit rozmiaru.")
+    updated = updated_properties(current, pack)
+    if updated != current:
+        local = Path(staging, "server.properties")
+        local.write_bytes(updated)
+        plan.append((local, remote, [remote]))
+    return remote, current
+
+
+def deploy(sftp, directory, candidates, apply, pack, staging):
     plugins = posixpath.join(directory, "plugins")
     existing = {}
     paths = {}
-    for entry in sftp.listdir_attr(plugins):
+    for entry in sftp.listdir_attr(plugins) if candidates else ():
         remote = posixpath.join(plugins, entry.filename)
         paths[entry.filename] = remote
         if entry.filename.lower().endswith(".jar"):
@@ -104,12 +210,13 @@ def deploy(sftp, directory, candidates, apply):
         else:
             print(f"{'Aktualizacja' if previous else 'Nowy plugin'}: {local.name}")
             plan.append((local, remote, previous))
+    properties = append_pack_plan(sftp, directory, pack, staging, plan) if pack else None
     if not apply or not plan:
         return
 
     backup = posixpath.join(directory, "krzywy-plugin-backup-" + uuid.uuid4().hex)
     sftp.mkdir(backup)
-    print(f"Kopia poprzednich JAR-ów: {backup}", flush=True)
+    print(f"Kopia poprzednich plików: {backup}", flush=True)
     for local, _, _ in plan:
         staged = posixpath.join(backup, local.name + ".pending")
         sftp.put(str(local), staged)
@@ -120,6 +227,10 @@ def deploy(sftp, directory, candidates, apply):
     installed = []
     try:
         for local, remote, previous in plan:
+            if properties and remote == properties[0]:
+                with sftp.open(remote, "rb") as config:
+                    if config.read(PROPERTIES_LIMIT + 1) != properties[1]:
+                        raise IOError("server.properties zmienił się w trakcie wdrażania.")
             for path in previous:
                 saved = posixpath.join(backup, posixpath.basename(path))
                 sftp.rename(path, saved)
@@ -138,18 +249,20 @@ def deploy(sftp, directory, candidates, apply):
 
 def main():
     candidates = {}
-    for jar in sorted(Path(sys.argv[1]).glob("*.jar")):
+    download = Path(sys.argv[1])
+    pack = newest_pack(download) if (download / "release-assets.json").is_file() else None
+    for jar in sorted(download.glob("*.jar")):
         with jar.open('rb') as file:
             metadata = descriptor(file)
         if not metadata or metadata[0] in candidates:
             raise ValueError(f"Brak unikalnej nazwy pluginu: {jar.name}")
         name, version = metadata
         candidates[name] = (jar, version)
-    if not candidates:
-        raise ValueError("Brak plików JAR")
+    if not candidates and not pack:
+        raise ValueError("Brak plików do wdrożenia")
     root = os.environ.get("SFTP_ROOT") or "/"
-    with connect() as sftp:
-        deploy(sftp, root, candidates, os.environ.get("APPLY") == "true")
+    with TemporaryDirectory() as staging, connect() as sftp:
+        deploy(sftp, root, candidates, os.environ.get("APPLY") == "true", pack, staging)
 
 
 if __name__ == "__main__":

@@ -8,8 +8,12 @@ on:
       plugin:
         description: Plugin do wgrania
         type: choice
-        options: [eventy-monety-lootboxy, eventy-monety-panel, eventy-monety, wszystkie, KrzywyEvents, KrzywyLootboxes, KrzywyItems, KrzywyScoreboard, KrzywyCoins]
+        options: [tylko-tekstury, eventy-monety-lootboxy, eventy-monety-panel, eventy-monety, wszystkie, KrzywyEvents, KrzywyLootboxes, KrzywyItems, KrzywyScoreboard, KrzywyCoins]
         default: wszystkie
+      resource_pack:
+        description: Aktualizuj adres i sumę paczki tekstur z wydania
+        type: boolean
+        default: true
       apply:
         description: Serwer jest zatrzymany. Wgraj pliki (odznaczone = podgląd)
         type: boolean
@@ -30,6 +34,7 @@ jobs:
       RELEASE_TAG: ${{ inputs.release }}
       PLUGIN: ${{ inputs.plugin }}
       APPLY: ${{ inputs.apply }}
+      UPDATE_RESOURCE_PACK: ${{ inputs.resource_pack }}
       SFTP_HOST: ${{ secrets.SFTP_HOST }}
       SFTP_PORT: ${{ secrets.SFTP_PORT }}
       SFTP_USER: ${{ secrets.SFTP_USER }}
@@ -45,7 +50,23 @@ jobs:
             echo "::error::Wpisz tag wydania w formacie plugins-XXXXXXXXXXXX (12 znaków szesnastkowych)."
             exit 1
           fi
-          if [[ "$PLUGIN" == wszystkie ]]; then
+          mkdir -p download
+          if [[ "$PLUGIN" == tylko-tekstury || "$UPDATE_RESOURCE_PACK" == true ]]; then
+            manifest=$(mktemp)
+            gh release view "$tag" --json assets > "$manifest"
+            if jq -e '.assets | any(.name | test("^KrzywyMC-Tekstury-[0-9]+([.][0-9]+)*[.]zip$"))' "$manifest" > /dev/null; then
+              gh release download --dir download --pattern 'KrzywyMC-Tekstury-*.zip' -- "$tag"
+              mv "$manifest" download/release-assets.json
+            elif [[ "$PLUGIN" == tylko-tekstury ]]; then
+              echo "::error::W wydaniu nie ma paczki KrzywyMC-Tekstury."
+              exit 1
+            else
+              echo "W wydaniu nie ma paczki zasobów. Pomijam zmianę server.properties."
+            fi
+          fi
+          if [[ "$PLUGIN" == tylko-tekstury ]]; then
+            exit 0
+          elif [[ "$PLUGIN" == wszystkie ]]; then
             gh release download --dir download --pattern 'Krzywy*.jar' -- "$tag"
           elif [[ "$PLUGIN" == eventy-monety-lootboxy ]]; then
             gh release download --dir download --pattern 'KrzywyEvents-*.jar' --pattern 'KrzywyCoins-*.jar' --pattern 'KrzywyLootboxes-*.jar' -- "$tag"

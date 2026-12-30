@@ -56,3 +56,17 @@ TEKSTURY
 KrzywyMC-Tekstury-1.1.0.zip zastępuje poprzedni resource pack Java i zawiera
 również kremówkę i Florydę. Zmień adres resource-pack i resource-pack-sha1
 w server.properties. Tekstury skrzynek są widoczne w ekwipunku i w ręce.
+
+Automatyczna aktualizacja paczki zasobów
+--------------------------------------
+Przy uruchamianiu „Wgraj pluginy przez SFTP” opcja aktualizacji paczki jest
+domyślnie zaznaczona. Workflow wybiera najnowszy plik KrzywyMC-Tekstury z
+konkretnego tagu, pobiera ZIP, liczy SHA-1 i ustawia resource-pack oraz
+resource-pack-sha1 w server.properties. Załącznik musi być publicznie dostępny
+dla klientów Minecraft. Jeśli używasz własnego źródła, możesz odznaczyć tę opcję.
+
+Wybierz „tylko-tekstury”, żeby zmienić wyłącznie paczkę. Apply pozostaw
+odznaczone dla podglądu. Przy Apply zaznaczonym zatrzymaj serwer przed
+uruchomieniem akcji. Poprzedni server.properties trafia do kopii razem z
+poprzednimi JAR-ami. Ta sama paczka nie wymaga zmiany, a starsze wydanie nie
+nadpisuje nowszej rozpoznanej wersji paczki.
