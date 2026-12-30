@@ -51,3 +51,15 @@ Po odpadnięciu możesz odpowiadać z trybun przez klikalny czat albo przez
 `/event quiz true` i `/event quiz false`. Poprawne odpowiedzi z trybun
 dają po 5 monet i nie zmieniają miejsca. Za udział w co najmniej jednym
 pytaniu jest 75 monet raz na quiz. Kolejna runda przywraca wszystkich do gry.
+
+## Polowanie na Skrzynie
+
+Zapisy otwierają się 30 grudnia 2026 o 12:00, a event trwa od 31 grudnia o 13:00
+do 1 stycznia 2027 o 20:00, według czasu polskiego. `/event hunt` pokazuje stan
+i składy, a przyciski wybierają drużynę. Po starcie przydział jest stały.
+Nowi gracze nadal mogą dołączyć, a większa drużyna nie przyjmuje kolejnych osób,
+dopóki druga jej nie dogoni.
+
+Drużyny mają osobne skrzynie w każdej fali. Pierwsze otwarcie własnej skrzyni
+daje punkt drużynie, a każde osobiste otwarcie zalicza udział. Po evencie
+wpisz `/event hunt claim`, nawet jeśli nie było Cię na serwerze w chwili finału.

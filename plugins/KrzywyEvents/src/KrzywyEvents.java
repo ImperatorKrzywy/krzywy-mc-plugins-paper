@@ -51,6 +51,7 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
     private ParkourEvent parkourEvent;
     private ClockRace clockRace;
     private TrueFalseQuiz quiz;
+    private NewYearHunt hunt;
 
     @Override public void onEnable() {
         saveDefaultConfig();
@@ -67,6 +68,8 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
         clockRace.enable();
         quiz = new TrueFalseQuiz(this);
         quiz.enable();
+        hunt = new NewYearHunt(this);
+        hunt.enable();
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getScheduler().runTaskTimer(this, this::tick, 20L, 20L);
     }
@@ -80,6 +83,10 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
     }
 
     @Override public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (args.length == 2 && args[0].equalsIgnoreCase("hunt")) {
+            String prefix = args[1].toLowerCase(Locale.ROOT);
+            return List.of("copper", "frost", "auto", "claim").stream().filter(value -> value.startsWith(prefix)).toList();
+        }
         if (args.length >= 2 && args[0].equalsIgnoreCase("quiz")) {
             String prefix = args[args.length - 1].toLowerCase(Locale.ROOT);
             return quiz.suggest(sender, args).stream().filter(value -> value.startsWith(prefix)).toList();
@@ -93,7 +100,7 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
                     || sender.hasPermission("krzywylootboxes.give")) choices.add("admin");
             }
         } else if (args.length == 1) {
-            choices.addAll(List.of("help", "lobby", "pvp", "watch", "parkour", "maze", "quiz", "join", "leave", "exit"));
+            choices.addAll(List.of("help", "lobby", "pvp", "watch", "parkour", "maze", "quiz", "hunt", "join", "leave", "exit"));
             if (admin) choices.addAll(List.of("start", "status", "stop"));
         } else if (args.length == 2 && args[0].equalsIgnoreCase("pvp")) {
             choices.addAll(List.of("1v1", "ffa", "teams"));
@@ -147,6 +154,10 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
         }
         if (args.length == 0 && sender instanceof Player player) {
             openEventMenu(player);
+            return true;
+        }
+        if (args.length > 0 && args[0].equalsIgnoreCase("hunt")) {
+            hunt.command(sender, args);
             return true;
         }
         if (args.length > 0 && args[0].equalsIgnoreCase("quiz")) {
@@ -239,6 +250,8 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
         boolean inLobby = pvpArena != null && pvpArena.inLobbyWorld(player);
         menu.setItem(0, inLobby ? menuItem(Material.OAK_DOOR, "Wyjdź z lobby", "Wróć do miejsca, z którego przyszedłeś")
             : menuItem(Material.NETHER_STAR, "Lobby eventowe", "Przejdź do świata wydarzeń"));
+        if (hunt != null && hunt.visible())
+            menu.setItem(1, menuItem(Material.CHEST, "Polowanie na Skrzynie", "Zobacz drużyny, wynik i odbiór nagród"));
         menu.setItem(2, menuItem(Material.DIAMOND_SWORD, "Arena PvP", "Wybierz 1v1, FFA albo drużyny"));
         menu.setItem(3, menuItem(Material.SPYGLASS, "Widownia", "Obejrzyj mecz lub arenę"));
         menu.setItem(4, menuItem(Material.FEATHER, "Parkour dnia", "Wskocz na trasę"));
@@ -266,6 +279,7 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
         if (event.getClickedInventory() != menu || !event.getClick().isLeftClick() || pvpArena == null) return;
         String command = switch (event.getRawSlot()) {
             case 0 -> pvpArena.inLobbyWorld(player) ? "event exit" : "event lobby";
+            case 1 -> hunt.visible() ? "event hunt" : null;
             case 2 -> "event pvp";
             case 3 -> "event watch";
             case 4 -> "event parkour";
@@ -470,6 +484,14 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
             getLogger().warning(ex.getMessage());
             finish(true);
         }
+    }
+
+    Block findHuntSpot(int radius, Location avoid) {
+        World world = Bukkit.getWorlds().getFirst();
+        Location spawn = world.getSpawnLocation();
+        var claimed = claimCheck();
+        return findSpot(new Area(world, spawn.getBlockX(), spawn.getBlockZ(), radius), point ->
+            (avoid != null && point.distanceSquared(avoid) < 144) || claimed.test(point));
     }
 
     private Block findSpot(Area area, Predicate<Location> claimed) {

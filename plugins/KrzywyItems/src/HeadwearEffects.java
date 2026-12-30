@@ -5,7 +5,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ThreadLocalRandom;
 import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
 import org.bukkit.Location;
@@ -139,22 +138,52 @@ final class HeadwearEffects implements Listener {
         }
     }
 
+    private record DropKey(java.util.UUID player, Block block) {}
+    private record BonusDrop(Material type, int amount) {}
+    private final Map<DropKey, BonusDrop> pendingDrops = new HashMap<>();
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void calculateFortune(org.bukkit.event.block.BlockBreakEvent event) {
+        Player player = event.getPlayer();
+        Block block = event.getBlock();
+        Material drop = ORES.get(block.getType());
+        if (!event.isDropItems() || drop == null || !wearer(player, "weeb_spirale")) return;
+        var tool = player.getInventory().getItemInMainHand();
+        if (!tool.getType().name().endsWith("_PICKAXE") || tool.containsEnchantment(Enchantment.SILK_TOUCH)) return;
+        int glasses = 2 + Math.floorMod(player.getWorld().getFullTime() / 6000L, 3);
+        int combined = Math.min(255, tool.getEnchantmentLevel(Enchantment.FORTUNE) + glasses);
+        var virtual = tool.clone();
+        virtual.addUnsafeEnchantment(Enchantment.FORTUNE, combined);
+        int amount = block.getDrops(virtual, player).stream()
+            .filter(item -> item.getType() == drop && !item.hasItemMeta())
+            .mapToInt(org.bukkit.inventory.ItemStack::getAmount).sum();
+        if (amount <= 0) return;
+        var key = new DropKey(player.getUniqueId(), block);
+        var result = new BonusDrop(drop, amount);
+        pendingDrops.put(key, result);
+        Bukkit.getScheduler().runTask(plugin, () -> pendingDrops.remove(key, result));
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void fortune(BlockDropItemEvent event) {
-        var player = event.getPlayer();
-        Material drop = ORES.get(event.getBlockState().getType());
-        if (drop == null || !wearer(player, "weeb_spirale")) return;
-        var tool = player.getInventory().getItemInMainHand();
-        if (!tool.getType().name().endsWith("_PICKAXE") || tool.containsEnchantment(Enchantment.SILK_TOUCH)
-            || tool.containsEnchantment(Enchantment.FORTUNE)) return;
-        int level = 2 + Math.floorMod(player.getWorld().getFullTime() / 6000L, 3);
-        int multiplier = Math.max(1, ThreadLocalRandom.current().nextInt(level + 2));
-        if (multiplier <= 1) return;
-        for (var entity : event.getItems()) {
+        var key = new DropKey(event.getPlayer().getUniqueId(), event.getBlock());
+        BonusDrop result = pendingDrops.remove(key);
+        if (result == null || ORES.get(event.getBlockState().getType()) != result.type) return;
+        var drops = event.getItems();
+        var vanilla = drops.stream().filter(entity -> entity.getItemStack().getType() == result.type
+            && !entity.getItemStack().hasItemMeta()).toList();
+        if (vanilla.isEmpty()) return;
+        int remaining = Math.min(result.amount, vanilla.size() * result.type.getMaxStackSize());
+        for (var entity : vanilla) {
+            if (remaining <= 0) {
+                drops.remove(entity);
+                continue;
+            }
             var item = entity.getItemStack();
-            if (item.getType() != drop || item.hasItemMeta()) continue;
-            item.setAmount(Math.min(item.getMaxStackSize(), item.getAmount() * multiplier));
+            int amount = Math.min(remaining, item.getMaxStackSize());
+            item.setAmount(amount);
             entity.setItemStack(item);
+            remaining -= amount;
         }
     }
 }

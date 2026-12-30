@@ -54,8 +54,16 @@ uzupełnij odpowiednio `resource-pack` oraz `resource-pack-sha1`.
 
 `headwear.dynamic-light` steruje oświetleniem otoczenia przez Weeb okulary #1.
 Wersja paczki 1.2.1 zawiera rozjaśnione soczewki. Weeb okulary #2 podbijają
-łup z rud na kilofie bez Fortuny i Jedwabnego Dotyku. Siła efektu zmienia się
+łup z rud. Ich poziom dodaje się do Fortuny kilofa, a Jedwabny Dotyk działa normalnie. Siła efektu zmienia się
 między II a IV co 6000 ticków świata.
 
 Po ukończonym quizie każdy gracz na pierwszym miejscu losuje nakrycie niezależnie.
 Wylosowanie tego samego modelu przez kilku graczy jest możliwe.
+
+## Polowanie noworoczne
+
+Terminy, promień zrzutów i odstęp między falami są w `new-year-hunt` w konfiguracji
+KrzywyEvents. Zrzut odbywa się w pobliżu spawnu, gdy obie drużyny mają zapisanych graczy,
+ktoś jest online i są dwa wolne miejsca w załadowanych chunkach poza działkami.
+Dane składu, punktów i odbiorów zapisują się w `polowanie-2026-27.yml`.
+Zegar działa po restarcie i nie nadrabia fal pominiętych w czasie postoju.

@@ -134,3 +134,12 @@ parkour:
 
 quiz:
   answer-seconds: 20
+
+# Polowanie zaplanowane według czasu Europe/Warsaw. Obie drużyny dostają po skrzyni w każdej udanej fali.
+new-year-hunt:
+  enabled: true
+  registration: '2026-12-30T12:00:00+01:00[Europe/Warsaw]'
+  start: '2026-12-31T13:00:00+01:00[Europe/Warsaw]'
+  end: '2027-01-01T20:00:00+01:00[Europe/Warsaw]'
+  radius: 280
+  interval-minutes: 20

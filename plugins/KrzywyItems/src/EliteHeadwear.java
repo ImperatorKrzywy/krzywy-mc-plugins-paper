@@ -63,6 +63,8 @@ final class EliteHeadwear {
             org.bukkit.persistence.PersistentDataType.STRING);
         if (id == null && model.getNamespace().equals(plugin.getName().toLowerCase(Locale.ROOT))
             && IDS.subList(2, IDS.size()).contains(model.getKey())) return create(model.getKey());
+        if ("weeb_spirale".equals(id) && !meta.getPersistentDataContainer().has(
+            new NamespacedKey(plugin, "fortune_combined"), org.bukkit.persistence.PersistentDataType.BYTE)) return create(id);
         if (id != null && !model.equals(plugin.modelFor(id, true))) {
             ItemStack updated = item.clone();
             meta.setItemModel(plugin.modelFor(id, true));
@@ -99,8 +101,10 @@ final class EliteHeadwear {
             }
             case "weeb_spirale" -> {
                 name = "Weeb okulary #2";
+                meta.getPersistentDataContainer().set(new NamespacedKey(plugin, "fortune_combined"),
+                    org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1);
                 effects.add("Szczęście II–IV, zmienia się co 6000 ticków świata");
-                effects.add("Rudy · kilof bez Fortuny i Jedwabnego Dotyku");
+                effects.add("Premia dodaje się do Fortuny · Jedwabny Dotyk zachowuje działanie");
             }
             default -> {
                 name = switch (id) {
