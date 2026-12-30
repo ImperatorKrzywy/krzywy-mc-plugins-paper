@@ -30,8 +30,10 @@ import org.bukkit.plugin.java.JavaPlugin;
 final class ParkourEvent implements Listener {
     private record Step(int x, int y, int z, int rx, int rz, Material material) {
         boolean contains(Location point) {
-            return Math.abs(point.getBlockX() - x) <= rx && Math.abs(point.getBlockZ() - z) <= rz
-                && point.getBlockY() == y + 1;
+            double xPos = point.getX(), zPos = point.getZ();
+            return Math.abs(point.getY() - (y + 1)) < .06
+                && xPos + .29 > x - rx && xPos - .29 < x + rx + 1
+                && zPos + .29 > z - rz && zPos - .29 < z + rz + 1;
         }
     }
 
@@ -71,7 +73,6 @@ final class ParkourEvent implements Listener {
     private final File playersFile;
     private final Map<UUID, Snapshot> snapshots = new HashMap<>();
     private final Set<UUID> players = new HashSet<>();
-    private final Map<UUID, Integer> progress = new HashMap<>();
     private final Map<UUID, Integer> checkpoints = new HashMap<>();
     private final Set<String> claimed = new HashSet<>();
     private World world;
@@ -130,6 +131,7 @@ final class ParkourEvent implements Listener {
         processRotation(LocalDate.now(zone));
         enabled = true;
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
+        plugin.getServer().getScheduler().runTaskTimer(plugin, this::detectLandings, 1L, 1L);
         plugin.getServer().getScheduler().runTaskTimer(plugin,
             () -> processRotation(LocalDate.now(zone)), 1200L, 1200L);
     }
@@ -179,7 +181,6 @@ final class ParkourEvent implements Listener {
         snapshots.put(id, state);
         saveSnapshots();
         players.add(id);
-        progress.put(id, 0);
         checkpoints.put(id, -1);
         player.getInventory().clear();
         player.getInventory().setArmorContents(null);
@@ -196,14 +197,13 @@ final class ParkourEvent implements Listener {
         player.setFallDistance(0);
         player.teleport(startLocation());
         player.sendMessage(Component.text("Parkour dnia • " + theme(seed).title
-            + " • Ukończ trasę, by wylosować nagrodę. /event leave — wyjście."));
+            + " • Zaliczenie czterech kontrastowych checkpointów i złotej mety daje nagrodę. /event leave — wyjście."));
         return true;
     }
 
     boolean leave(Player player) {
         UUID id = player.getUniqueId();
         if (!players.remove(id)) return false;
-        progress.remove(id);
         checkpoints.remove(id);
         restore(player);
         player.sendMessage("Opuszczasz Parkour dnia.");
@@ -341,14 +341,17 @@ final class ParkourEvent implements Listener {
             recover(player, id);
             return;
         }
-        int next = progress.getOrDefault(id, 0);
-        if (next >= steps.size()) return;
-        Step target = steps.get(next);
-        if (target.contains(to)) {
-            progress.put(id, next + 1);
-            if ((next + 1) % 4 == 0) checkpoints.put(id, next);
-            player.sendMessage("Punkt kontrolny " + (next + 1) + "/" + steps.size() + ".");
-            if (next + 1 == steps.size()) complete(player, id);
+    }
+
+    private void detectLandings() {
+        for (UUID id : new ArrayList<>(players)) {
+            Player player = Bukkit.getPlayer(id);
+            if (player == null || player.getWorld() != world || !player.isOnGround()) continue;
+            int next = checkpoints.getOrDefault(id, -1) + 4;
+            if (next >= steps.size() || !steps.get(next).contains(player.getLocation())) continue;
+            checkpoints.put(id, next);
+            if (next == steps.size() - 1) complete(player, id);
+            else player.sendMessage("Punkt kontrolny " + ((next + 1) / 4) + "/" + (steps.size() / 4 - 1) + ".");
         }
     }
 
@@ -357,7 +360,6 @@ final class ParkourEvent implements Listener {
         Location destination = checkpoint < 0 ? startLocation() : stepLocation(steps.get(checkpoint));
         player.setFallDistance(0);
         player.teleport(destination);
-        progress.put(id, checkpoint + 1);
         player.sendMessage("Spadłeś — wracasz do punktu kontrolnego.");
     }
 
@@ -564,7 +566,6 @@ final class ParkourEvent implements Listener {
     @EventHandler public void onQuit(PlayerQuitEvent event) {
         UUID id = event.getPlayer().getUniqueId();
         if (players.remove(id)) {
-            progress.remove(id);
             checkpoints.remove(id);
         }
         saveSnapshots();
