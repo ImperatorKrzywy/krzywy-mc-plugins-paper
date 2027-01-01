@@ -86,7 +86,7 @@ final class ParkourEvent implements Listener {
     private int layoutVersion;
     private List<Step> steps = List.of();
     private static final int COURSE_Z = 96;
-    private static final int CURRENT_LAYOUT = 3;
+    private static final int CURRENT_LAYOUT = 4;
 
     ParkourEvent(KrzywyEvents plugin) {
         this.plugin = plugin;
@@ -121,8 +121,9 @@ final class ParkourEvent implements Listener {
         world.setGameRule(GameRule.DO_WEATHER_CYCLE, false);
         loadState();
         loadSnapshots();
-        steps = makeCourse(seed);
+        steps = makeCourse(seed, CURRENT_LAYOUT);
         if (!folderExisted || !stateFile.exists() || layoutVersion < CURRENT_LAYOUT) {
+            if (folderExisted && stateFile.exists() && layoutVersion == 3) clearCourse(makeCourse(seed, 3));
             buildCourse(steps);
             world.save();
             layoutVersion = CURRENT_LAYOUT;
@@ -263,10 +264,10 @@ final class ParkourEvent implements Listener {
         return Theme.values()[Math.floorMod(routeSeed, Theme.values().length)];
     }
 
-    private List<Step> makeCourse(long routeSeed) {
+    private List<Step> makeCourse(long routeSeed, int layout) {
         Theme style = theme(routeSeed);
         List<Step> course = new ArrayList<>();
-        int x = 0, y = 100, z = COURSE_Z, previousRadius = 4;
+        int x = 0, y = 100, z = COURSE_Z, previousRx = 4, previousRz = 4;
         int direction = (routeSeed & 1) == 0 ? 1 : -1;
         Random route = new Random(routeSeed);
         for (int i = 0; i < 20; i++) {
@@ -293,12 +294,18 @@ final class ParkourEvent implements Listener {
                 case MOSTY -> i % 3 == 1 ? 2 : 0;
             };
             int gap = !finish && rise <= 0 && Math.abs(turn) <= 1 && route.nextInt(3) == 0 ? 2 : 1;
-            x += previousRadius + rx + gap + 1;
+            if (layout >= 4) {
+                // Keep narrow landings aligned for uphill jumps and limit diagonal jumps to one empty block.
+                int lateralLimit = previousRz + rz + (rise > 0 ? 0 : 1);
+                turn = Math.clamp(turn, -lateralLimit, lateralLimit);
+            }
+            x += previousRx + rx + gap + 1;
             y += rise;
             z += direction * turn;
             Material floor = finish ? Material.GOLD_BLOCK : checkpoint ? style.accent : style.floor;
             course.add(new Step(x, y, z, rx, rz, floor));
-            previousRadius = rx;
+            previousRx = rx;
+            previousRz = rz;
         }
         return course;
     }
@@ -343,15 +350,36 @@ final class ParkourEvent implements Listener {
         }
     }
 
+    @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR, ignoreCancelled = true)
+    public void onLandingMove(PlayerMoveEvent event) {
+        Player player = event.getPlayer();
+        UUID id = player.getUniqueId();
+        Location to = event.getTo();
+        if (players.contains(id) && to != null && to.getWorld() == world && player.isOnGround()
+            && !(event instanceof org.bukkit.event.player.PlayerTeleportEvent)) {
+            advanceCheckpoint(player, id, to);
+        }
+    }
+
     private void detectLandings() {
         for (UUID id : new ArrayList<>(players)) {
             Player player = Bukkit.getPlayer(id);
             if (player == null || player.getWorld() != world || !player.isOnGround()) continue;
-            int next = checkpoints.getOrDefault(id, -1) + 4;
-            if (next >= steps.size() || !steps.get(next).contains(player.getLocation())) continue;
-            checkpoints.put(id, next);
-            if (next == steps.size() - 1) complete(player, id);
-            else player.sendMessage("Punkt kontrolny " + ((next + 1) / 4) + "/" + (steps.size() / 4 - 1) + ".");
+            advanceCheckpoint(player, id, player.getLocation());
+        }
+    }
+
+    private void advanceCheckpoint(Player player, UUID id, Location location) {
+        int next = checkpoints.getOrDefault(id, -1) + 4;
+        if (next >= steps.size() || !steps.get(next).contains(location)) return;
+        checkpoints.put(id, next);
+        if (next == steps.size() - 1) {
+            // Completing the route may teleport the player. Run after the current move event.
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (players.contains(id)) complete(player, id);
+            });
+        } else {
+            player.sendMessage("Punkt kontrolny " + ((next + 1) / 4) + "/" + (steps.size() / 4 - 1) + ".");
         }
     }
 
@@ -465,7 +493,7 @@ final class ParkourEvent implements Listener {
             do { seed = random.nextLong(); }
             while (theme(seed) == previous);
             cycle++;
-            steps = makeCourse(seed);
+            steps = makeCourse(seed, CURRENT_LAYOUT);
             buildCourse(steps);
             clearedThisCycle = false;
             plugin.getServer().broadcast(Component.text("🏁 Parkour dnia zmienił trasę!"));
