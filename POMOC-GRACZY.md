@@ -20,10 +20,12 @@ W grze wpisz `/serverhelp`. Kategorie są klikalne.
 | `/shop sell <cena>` | Wystawia cały stos z głównej ręki za podaną łączną cenę. |
 | `/shop claim` | Odbiera zakupy lub wycofane oferty. |
 | `/backpack`, `/backpack upgrade` | Otwiera plecak lub kupuje kolejne 9 miejsc. |
-| `/storage` | Otwiera 27 miejsc z płatnym oknem dostępu. |
+| `/storage`, `/storage menu` | Otwiera płatny schowek na 27 miejsc lub pokazuje potwierdzenie ceny. |
 | `/krscoreboard [nick]` | Przełącza panel lub pokazuje profil gracza. |
 | `/krtop [playtime\|deaths\|mobs\|pvp]` | Pokazuje ranking. |
 | `/kranking <playtime\|deaths\|mobs\|pvp>` | Wybiera ranking w panelu. |
+
+Kliknij prawym trzymany przedmiot **Plecak**, żeby otworzyć dodatkowe sloty w dowolnym miejscu poza rozgrywką. Kucnij i kliknij prawym, aby dokupić sloty lub odebrać przedmiot. To samo menu otwiera punkt plecaka na spawnie lub `/plecak menu`. Punkt schowka na spawnie pokazuje cenę przed pierwszą opłatą.
 
 Na rynku użyj Shift + klik, żeby kupić cudzą ofertę lub wycofać własną.
 W oficjalnym sklepie jedno kliknięcie kupuje jedną sztukę. Schowek pobiera

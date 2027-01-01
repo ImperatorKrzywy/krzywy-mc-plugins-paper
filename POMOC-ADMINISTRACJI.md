@@ -67,3 +67,10 @@ KrzywyEvents. Zrzut odbywa się w pobliżu spawnu, gdy obie drużyny mają zapis
 ktoś jest online i są dwa wolne miejsca w załadowanych chunkach poza działkami.
 Dane składu, punktów i odbiorów zapisują się w `polowanie-2026-27.yml`.
 Zegar działa po restarcie i nie nadrabia fal pominiętych w czasie postoju.
+
+
+## Punkty plecaka i schowka
+
+Postaw beczkę na spawnie, spójrz na nią i wpisz `/plecak set`. Dla schowka
+postaw skrzynię Endu i użyj `/schowek set`. Podpisz oba punkty tabliczkami.
+Polecenia `/plecak remove` i `/schowek remove` odłączają punkty obsługi.

@@ -8,6 +8,8 @@ import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.block.Block;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
@@ -15,6 +17,12 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
@@ -38,9 +46,13 @@ final class CoinShop implements Listener, org.bukkit.command.TabExecutor {
     private record View(Inventory inventory, String type, int page, List<String> offers) {}
     private final KrzywyCoins plugin;
     private final Map<UUID, View> views = new HashMap<>();
+    private final NamespacedKey backpackKey;
     private YamlConfiguration data = new YamlConfiguration();
 
-    CoinShop(KrzywyCoins plugin) { this.plugin = plugin; }
+    CoinShop(KrzywyCoins plugin) {
+        this.plugin = plugin;
+        backpackKey = new NamespacedKey(plugin, "przenosny_plecak");
+    }
 
     Map<String, Object> data() { return data.getValues(false); }
 
@@ -57,7 +69,10 @@ final class CoinShop implements Listener, org.bukkit.command.TabExecutor {
     @Override public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         List<String> options = args.length == 1 ? switch (command.getName()) {
             case "sklep" -> List.of("sell", "claim");
-            case "plecak" -> List.of("upgrade");
+            case "plecak" -> sender.hasPermission("krzywycoins.admin")
+                ? List.of("upgrade", "menu", "set", "remove") : List.of("upgrade", "menu");
+            case "schowek" -> sender.hasPermission("krzywycoins.admin")
+                ? List.of("menu", "set", "remove") : List.of("menu");
             default -> List.of();
         } : List.of();
 
@@ -84,25 +99,145 @@ final class CoinShop implements Listener, org.bukkit.command.TabExecutor {
                     else player.sendMessage("/sklep | /sklep wystaw <cena za trzymany stos> | /sklep odbior");
                 }
                 case "plecak" -> {
-                    int level = Math.clamp(data.getInt(personal(player, "poziom")), 0, UPGRADE_COST.length);
-                    if (args.length == 1 && args[0].equalsIgnoreCase("powieksz") && level < UPGRADE_COST.length) {
-                        change(player, personal(player, "poziom"), level + 1,
-                            plugin.getConfig().getLong("sklep.plecak.cena-" + (level + 1), UPGRADE_COST[level]));
-                        level++;
-                        player.sendMessage("Plecak ma teraz " + (level * 9) + " miejsc.");
-                    }
-                    if (level < UPGRADE_COST.length) {
-                        long nextPrice = plugin.getConfig().getLong("sklep.plecak.cena-" + (level + 1), UPGRADE_COST[level]);
-                        player.sendMessage("Kolejne 9 miejsc kosztuje " + nextPrice + " monet. /plecak powieksz");
-                    }
-                    if (level > 0) storage(player, "plecak", level * 9, "Plecak");
+                    if (stationCommand(player, "plecak", Material.BARREL, args)) return true;
+                    if (args.length == 0) openBackpack(player);
+                    else if (args.length == 1 && args[0].equalsIgnoreCase("powieksz")) {
+                        upgradeBackpack(player);
+                        openBackpack(player);
+                    } else backpackMenu(player);
                 }
-                case "schowek" -> reserve(player);
+                case "schowek" -> {
+                    if (stationCommand(player, "schowek", Material.ENDER_CHEST, args)) return true;
+                    if (args.length == 1 && args[0].equalsIgnoreCase("menu")) reserveMenu(player);
+                    else if (args.length == 0) reserve(player);
+                }
             }
         } catch (IllegalArgumentException ex) {
             player.sendMessage(ex.getMessage());
         }
         return true;
+    }
+
+    private boolean stationCommand(Player player, String type, Material material, String[] args) {
+        if (args.length != 1 || !(args[0].equalsIgnoreCase("set") || args[0].equalsIgnoreCase("remove"))) return false;
+        if (!player.hasPermission("krzywycoins.admin")) {
+            player.sendMessage("Tylko administrator może ustawić punkt obsługi.");
+            return true;
+        }
+        String path = "punkty." + type;
+        var previous = data.getLocation(path);
+        if (args[0].equalsIgnoreCase("set")) {
+            Block target = player.getTargetBlockExact(6);
+            if (target == null || target.getType() != material) {
+                player.sendMessage("Spójrz na " + (material == Material.BARREL ? "beczkę." : "skrzynię Endu."));
+                return true;
+            }
+            data.set(path, target.getLocation());
+        } else data.set(path, null);
+        if (!plugin.saveData()) {
+            data.set(path, previous);
+            throw new IllegalArgumentException("Nie udało się zapisać punktu obsługi.");
+        }
+        player.sendMessage(args[0].equalsIgnoreCase("set") ? "Punkt obsługi ustawiony." : "Punkt obsługi odłączony.");
+        return true;
+    }
+
+    private boolean isStation(Block block, String type, Material material) {
+        return block != null && block.getType() == material
+            && block.getLocation().equals(data.getLocation("punkty." + type));
+    }
+
+    private boolean isBackpack(ItemStack item) {
+        if (item == null || item.getType() != Material.RABBIT_HIDE || !item.hasItemMeta()) return false;
+        return item.getItemMeta().getPersistentDataContainer().has(backpackKey, PersistentDataType.BYTE);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void useStorage(PlayerInteractEvent event) {
+        if (event.getHand() != EquipmentSlot.HAND) return;
+        Action action = event.getAction();
+        if (action != Action.RIGHT_CLICK_AIR && action != Action.RIGHT_CLICK_BLOCK) return;
+        if (action == Action.RIGHT_CLICK_BLOCK && event.useInteractedBlock() == org.bukkit.event.Event.Result.DENY) return;
+        Player player = event.getPlayer();
+        Block block = event.getClickedBlock();
+        String command;
+        if (isStation(block, "plecak", Material.BARREL)) command = "plecak menu";
+        else if (isStation(block, "schowek", Material.ENDER_CHEST)) command = "schowek menu";
+        else if (isBackpack(event.getItem())) command = player.isSneaking() ? "plecak menu" : "plecak";
+        else return;
+        event.setCancelled(true);
+        var dispatch = new PlayerCommandPreprocessEvent(player, "/krzywycoins:" + command);
+        Bukkit.getPluginManager().callEvent(dispatch);
+        String message = dispatch.getMessage();
+        if (!dispatch.isCancelled() && message.startsWith("/") && message.length() > 1)
+            player.performCommand(message.substring(1));
+    }
+
+    private int backpackLevel(Player player) {
+        return Math.clamp(data.getInt(personal(player, "poziom")), 0, UPGRADE_COST.length);
+    }
+
+    private long backpackCost(int level) {
+        return plugin.getConfig().getLong("sklep.plecak.cena-" + (level + 1), UPGRADE_COST[level]);
+    }
+
+    private void openBackpack(Player player) {
+        int level = backpackLevel(player);
+        if (level == 0) backpackMenu(player);
+        else storage(player, "plecak", level * 9, "Plecak");
+    }
+
+    private void upgradeBackpack(Player player) {
+        int level = backpackLevel(player);
+        if (level >= UPGRADE_COST.length) {
+            player.sendMessage("Plecak ma już maksymalną pojemność.");
+            return;
+        }
+        change(player, personal(player, "poziom"), level + 1, backpackCost(level));
+        player.sendMessage("Plecak ma teraz " + ((level + 1) * 9) + " miejsc.");
+        if (level == 0) issueBackpack(player);
+    }
+
+    private void issueBackpack(Player player) {
+        if (java.util.Arrays.stream(player.getInventory().getContents()).anyMatch(this::isBackpack)) {
+            player.sendMessage("Masz już przedmiot Plecak w ekwipunku.");
+            return;
+        }
+        ItemStack item = icon(Material.RABBIT_HIDE, "Plecak");
+        item.editMeta(meta -> {
+            meta.getPersistentDataContainer().set(backpackKey, PersistentDataType.BYTE, (byte) 1);
+            meta.lore(List.of(Component.text("Prawy klik otwiera Twój plecak."),
+                Component.text("Kucnij i kliknij prawym, aby zarządzać plecakiem.")));
+            meta.setMaxStackSize(1);
+        });
+        if (!player.getInventory().addItem(item).isEmpty()) {
+            player.sendMessage("Zwolnij slot i odbierz przedmiot w menu plecaka.");
+        } else player.sendMessage("Otrzymujesz przedmiot Plecak.");
+    }
+
+    private void backpackMenu(Player player) {
+        int level = backpackLevel(player);
+        Inventory menu = Bukkit.createInventory(null, 9, Component.text("Plecak • " + level * 9 + " miejsc"));
+        if (level > 0) {
+            menu.setItem(2, icon(Material.CHEST, "Otwórz plecak"));
+            menu.setItem(6, icon(Material.RABBIT_HIDE, "Odbierz przedmiot Plecak"));
+        }
+        if (level < UPGRADE_COST.length)
+            menu.setItem(4, icon(Material.GOLD_INGOT, "Kup 9 miejsc • " + backpackCost(level) + " monet"));
+        show(player, new View(menu, "menu-plecak", 0, List.of()));
+    }
+
+    private void reserveMenu(Player player) {
+        long now = System.currentTimeMillis();
+        String path = personal(player, "rezerwa");
+        if (now >= data.getLong(path + ".start") && now < data.getLong(path + ".do")) {
+            reserve(player);
+            return;
+        }
+        long cost = plugin.getConfig().getLong("sklep.schowek.cena", 180);
+        Inventory menu = Bukkit.createInventory(null, 9, Component.text("Schowek monetowy"));
+        menu.setItem(4, icon(Material.ENDER_CHEST, "Otwórz 27 miejsc • " + cost + " monet"));
+        show(player, new View(menu, "menu-schowek", 0, List.of()));
     }
 
     private long price(long raw) {
@@ -153,7 +288,8 @@ final class CoinShop implements Listener, org.bukkit.command.TabExecutor {
             plugin.saveData();
         }
         long expires = data.getLong(path + ".do");
-        storage(player, "schowek", 27, "Schowek monetowy");
+        long minutes = Math.max(1, (expires - now + 59_999) / 60_000);
+        storage(player, "schowek", 27, "Schowek • okno " + minutes + " min");
         View view = views.get(player.getUniqueId());
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (views.get(player.getUniqueId()) == view) {
@@ -371,6 +507,16 @@ final class CoinShop implements Listener, org.bukkit.command.TabExecutor {
             if (views.get(player.getUniqueId()) != view) return;
             try {
                 switch (view.type()) {
+                    case "menu-plecak" -> {
+                        if (slot == 2 && backpackLevel(player) > 0) openBackpack(player);
+                        else if (slot == 4 && backpackLevel(player) < UPGRADE_COST.length) {
+                            upgradeBackpack(player);
+                            backpackMenu(player);
+                        } else if (slot == 6 && backpackLevel(player) > 0) issueBackpack(player);
+                    }
+                    case "menu-schowek" -> {
+                        if (slot == 4) reserve(player);
+                    }
                     case "rynek" -> {
                         if (slot < view.offers().size() && event.isShiftClick()) {
                             buy(player, view.offers().get(slot));

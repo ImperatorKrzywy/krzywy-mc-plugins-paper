@@ -7,7 +7,7 @@ val versions = mapOf(
     "KrzywyItems" to "1.3.2",
     "KrzywyLootboxes" to "1.3.5",
     "KrzywyScoreboard" to "1.2.2",
-    "KrzywyCoins" to "1.3.2"
+    "KrzywyCoins" to "1.3.3"
 )
 
 subprojects {
