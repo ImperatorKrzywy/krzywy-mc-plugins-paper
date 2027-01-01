@@ -74,3 +74,8 @@ Zegar działa po restarcie i nie nadrabia fal pominiętych w czasie postoju.
 Postaw beczkę na spawnie, spójrz na nią i wpisz `/plecak set`. Dla schowka
 postaw skrzynię Endu i użyj `/schowek set`. Podpisz oba punkty tabliczkami.
 Polecenia `/plecak remove` i `/schowek remove` odłączają punkty obsługi.
+
+## Punkt Giełdy XP
+
+Postaw stół do zaklinania, spójrz na niego i wpisz `/shop xp set`.
+Polecenie `/shop xp remove` odłącza punkt.

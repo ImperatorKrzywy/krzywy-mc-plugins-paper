@@ -42,6 +42,28 @@ final class CoinShop implements Listener, org.bukkit.command.TabExecutor {
         new Special("grzegorz_florida", "Napój Grzegorza Florydy", Material.HONEY_BOTTLE, 225)
     );
 
+    private record XpOffer(String id, String label, Material material, int amount, int cost) {}
+    private static final List<XpOffer> XP_OFFERS = List.of(
+        new XpOffer("holy_water", "Woda Święcona", Material.POTION, 1, 180),
+        new XpOffer("holy_water_random", "Losowa Woda Święcona", Material.SPLASH_POTION, 1, 240),
+        new XpOffer("kremowka", "Kremówka", Material.PUMPKIN_PIE, 1, 150),
+        new XpOffer("mending", "Naprawa", Material.ENCHANTED_BOOK, 1, 950),
+        new XpOffer("unbreaking", "Niezniszczalność III", Material.ENCHANTED_BOOK, 1, 620),
+        new XpOffer("efficiency", "Wydajność IV", Material.ENCHANTED_BOOK, 1, 700),
+        new XpOffer("rockets", "Fajerwerki", Material.FIREWORK_ROCKET, 32, 220),
+        new XpOffer("pearls", "Perły Endu", Material.ENDER_PEARL, 8, 200),
+        new XpOffer("golden_apple", "Złote jabłka", Material.GOLDEN_APPLE, 3, 340),
+        new XpOffer("obsidian", "Obsydian", Material.OBSIDIAN, 16, 280),
+        new XpOffer("quartz", "Kwarc", Material.QUARTZ, 32, 160),
+        new XpOffer("lanterns", "Latarnie", Material.LANTERN, 16, 140),
+        new XpOffer("copper", "Bloki miedzi", Material.COPPER_BLOCK, 16, 160),
+        new XpOffer("name_tag", "Znaczniki", Material.NAME_TAG, 2, 280),
+        new XpOffer("bottles", "Butelki doświadczenia", Material.EXPERIENCE_BOTTLE, 16, 220)
+    );
+    private static final int XP_SLOTS = 10;
+    private static final int XP_UNIT = 100;
+    private static final int COINS_PER_UNIT = 10;
+
     private record Special(String id, String label, Material icon, long cost) {}
     private record View(Inventory inventory, String type, int page, List<String> offers) {}
     private final KrzywyCoins plugin;
@@ -68,7 +90,7 @@ final class CoinShop implements Listener, org.bukkit.command.TabExecutor {
 
     @Override public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         List<String> options = args.length == 1 ? switch (command.getName()) {
-            case "sklep" -> List.of("sell", "claim");
+            case "sklep" -> List.of("sell", "claim", "xp");
             case "plecak" -> sender.hasPermission("krzywycoins.admin")
                 ? List.of("upgrade", "menu", "set", "remove") : List.of("upgrade", "menu");
             case "schowek" -> sender.hasPermission("krzywycoins.admin")
@@ -76,6 +98,8 @@ final class CoinShop implements Listener, org.bukkit.command.TabExecutor {
             default -> List.of();
         } : List.of();
 
+        if (args.length == 2 && command.getName().equals("sklep") && args[0].equalsIgnoreCase("xp")
+            && sender.hasPermission("krzywycoins.admin")) options = List.of("set", "remove");
         String prefix = args.length == 0 ? "" : args[args.length - 1].toLowerCase(java.util.Locale.ROOT);
         return options.stream().filter(value -> value.toLowerCase(java.util.Locale.ROOT).startsWith(prefix)).toList();
     }
@@ -96,7 +120,11 @@ final class CoinShop implements Listener, org.bukkit.command.TabExecutor {
                     if (args.length == 0) market(player, 0);
                     else if (args.length == 2 && args[0].equalsIgnoreCase("wystaw")) list(player, args[1]);
                     else if (args.length == 1 && args[0].equalsIgnoreCase("odbior")) mailbox(player);
-                    else player.sendMessage("/sklep | /sklep wystaw <cena za trzymany stos> | /sklep odbior");
+                    else if (args.length >= 1 && args[0].equalsIgnoreCase("xp")) {
+                        if (args.length == 1) xpMarket(player);
+                        else stationCommand(player, "xp", Material.ENCHANTING_TABLE, java.util.Arrays.copyOfRange(args, 1, args.length));
+                    }
+                    else player.sendMessage("/sklep xp | /sklep | /sklep wystaw <cena za trzymany stos> | /sklep odbior");
                 }
                 case "plecak" -> {
                     if (stationCommand(player, "plecak", Material.BARREL, args)) return true;
@@ -129,7 +157,11 @@ final class CoinShop implements Listener, org.bukkit.command.TabExecutor {
         if (args[0].equalsIgnoreCase("set")) {
             Block target = player.getTargetBlockExact(6);
             if (target == null || target.getType() != material) {
-                player.sendMessage("Spójrz na " + (material == Material.BARREL ? "beczkę." : "skrzynię Endu."));
+                player.sendMessage("Spójrz na " + (switch (material) {
+                    case BARREL -> "beczkę.";
+                    case ENCHANTING_TABLE -> "stół do zaklinania.";
+                    default -> "skrzynię Endu.";
+                }));
                 return true;
             }
             data.set(path, target.getLocation());
@@ -163,6 +195,7 @@ final class CoinShop implements Listener, org.bukkit.command.TabExecutor {
         String command;
         if (isStation(block, "plecak", Material.BARREL)) command = "plecak menu";
         else if (isStation(block, "schowek", Material.ENDER_CHEST)) command = "schowek menu";
+        else if (isStation(block, "xp", Material.ENCHANTING_TABLE)) command = "sklep xp";
         else if (isBackpack(event.getItem())) command = player.isSneaking() ? "plecak menu" : "plecak";
         else return;
         event.setCancelled(true);
@@ -359,6 +392,7 @@ final class CoinShop implements Listener, org.bukkit.command.TabExecutor {
         inventory.setItem(49, icon(Material.GOLD_NUGGET, "Saldo: " + plugin.getBalance(player.getUniqueId()) + " monet"));
         inventory.setItem(48, icon(Material.CHEST, "Odbiór zakupów i wycofanych ofert"));
         inventory.setItem(50, icon(Material.NETHER_STAR, "Oficjalny sklep Krzywego"));
+        inventory.setItem(51, icon(Material.EXPERIENCE_BOTTLE, "Giełda XP"));
         inventory.setItem(53, icon(Material.ARROW, "Następna strona"));
         show(player, new View(inventory, "rynek", page, shown));
     }
@@ -428,6 +462,177 @@ final class CoinShop implements Listener, org.bukkit.command.TabExecutor {
             throw new IllegalArgumentException("Nie udało się zapisać odbioru.");
         }
         player.saveData();
+    }
+
+    private List<XpOffer> listedXpOffers(Player player) {
+        String path = personal(player, "xp.oferty");
+        List<XpOffer> result = new ArrayList<>();
+        List<Integer> created = new ArrayList<>();
+        for (int slot = 0; slot < XP_SLOTS; slot++) {
+            String id = data.getString(path + "." + slot + ".id", "");
+            XpOffer offer = XP_OFFERS.stream().filter(entry -> entry.id().equals(id)).findFirst().orElse(null);
+            if (offer == null) {
+                offer = randomXpOffer(path);
+                created.add(slot);
+                data.set(path + "." + slot + ".id", offer.id());
+                data.set(path + "." + slot + ".cena", offer.cost());
+            }
+            result.add(offer);
+        }
+        if (!created.isEmpty() && !plugin.saveData()) {
+            created.forEach(slot -> data.set(path + "." + slot, null));
+            throw new IllegalArgumentException("Nie udało się zapisać ofert.");
+        }
+        return result;
+    }
+
+    private XpOffer randomXpOffer(String path) {
+        var listed = keys(path).stream().map(slot -> data.getString(path + "." + slot + ".id")).toList();
+        List<XpOffer> pool = new ArrayList<>();
+        for (XpOffer offer : XP_OFFERS) {
+            if (listed.contains(offer.id())) continue;
+            int weight = offer.id().equals("mending") ? 1 : 5;
+            for (int i = 0; i < weight; i++) pool.add(offer);
+        }
+        return pool.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(pool.size()));
+    }
+
+    private ItemStack xpReward(XpOffer offer) {
+        for (Special special : SPECIALS) {
+            if (special.id().equals(offer.id())) {
+                var provider = Bukkit.getPluginManager().getPlugin("KrzywyItems");
+                if (!(provider instanceof com.imperatorkrzywy.krzywyitems.KrzywyItems items) || !provider.isEnabled())
+                    return null;
+                return items.previewItem(offer.id());
+            }
+        }
+        ItemStack item = new ItemStack(offer.material(), offer.amount());
+        if (item.getItemMeta() instanceof org.bukkit.inventory.meta.EnchantmentStorageMeta meta) {
+            switch (offer.id()) {
+                case "mending" -> meta.addStoredEnchant(org.bukkit.enchantments.Enchantment.MENDING, 1, false);
+                case "unbreaking" -> meta.addStoredEnchant(org.bukkit.enchantments.Enchantment.UNBREAKING, 3, false);
+                case "efficiency" -> meta.addStoredEnchant(org.bukkit.enchantments.Enchantment.EFFICIENCY, 4, false);
+            }
+            item.setItemMeta(meta);
+        }
+        if (item.getItemMeta() instanceof org.bukkit.inventory.meta.FireworkMeta meta) {
+            meta.setPower(1);
+            item.setItemMeta(meta);
+        }
+        return item;
+    }
+
+    private void xpMarket(Player player) {
+        Inventory menu = Bukkit.createInventory(null, 27, Component.text("Giełda XP"));
+        List<XpOffer> offers = listedXpOffers(player);
+        for (int slot = 0; slot < offers.size(); slot++) {
+            XpOffer offer = offers.get(slot);
+            String path = personal(player, "xp.oferty." + slot);
+            ItemStack item = xpReward(offer);
+            if (item == null) item = icon(offer.material(), offer.label());
+            int paid = data.getInt(path + ".wplacono");
+            int cost = data.getInt(path + ".cena");
+            item.editMeta(meta -> {
+                List<Component> lore = new ArrayList<>(meta.lore() == null ? List.of() : meta.lore());
+                lore.add(Component.text("Wpłacono " + paid + " / " + cost + " XP"));
+                meta.lore(lore);
+            });
+            menu.setItem(slot, item);
+        }
+        menu.setItem(22, icon(Material.GOLD_NUGGET, "Wymień XP na KrzywyCoins"));
+        menu.setItem(26, icon(Material.ARROW, "Wróć na rynek"));
+        show(player, new View(menu, "gielda-xp", 0, List.of()));
+    }
+
+    private void xpOfferMenu(Player player, int slot) {
+        XpOffer offer = listedXpOffers(player).get(slot);
+        String path = personal(player, "xp.oferty." + slot);
+        int paid = data.getInt(path + ".wplacono");
+        int cost = data.getInt(path + ".cena");
+        Inventory menu = Bukkit.createInventory(null, 27, Component.text(offer.label() + " • " + paid + "/" + cost + " XP"));
+        ItemStack item = xpReward(offer);
+        menu.setItem(4, item == null ? icon(offer.material(), offer.label()) : item);
+        if (item != null && paid < cost) {
+            menu.setItem(11, icon(Material.EXPERIENCE_BOTTLE, "Wpłać do 100 XP"));
+            menu.setItem(13, icon(Material.EXPERIENCE_BOTTLE, "Wpłać do 500 XP"));
+            menu.setItem(15, icon(Material.EMERALD, "Wpłać resztę • " + (cost - paid) + " XP"));
+        } else if (item != null) menu.setItem(13, icon(Material.CHEST, "Odbierz nagrodę"));
+        menu.setItem(26, icon(Material.ARROW, "Wróć do ofert"));
+        show(player, new View(menu, "oferta-xp", slot, List.of()));
+    }
+
+    private void payXpOffer(Player player, int slot, int requested) {
+        XpOffer offer = listedXpOffers(player).get(slot);
+        if (xpReward(offer) == null) throw new IllegalArgumentException("Ta nagroda jest chwilowo niedostępna.");
+        String path = personal(player, "xp.oferty." + slot);
+        int paid = data.getInt(path + ".wplacono");
+        int remaining = data.getInt(path + ".cena") - paid;
+        int xp = player.calculateTotalExperiencePoints();
+        int amount = Math.min(remaining, requested);
+        if (requested != Integer.MAX_VALUE) amount = Math.min(amount, xp);
+        if (amount <= 0 || xp < amount) throw new IllegalArgumentException("Za mało punktów XP.");
+        data.set(path + ".wplacono", paid + amount);
+        if (!plugin.saveData()) {
+            data.set(path + ".wplacono", paid);
+            throw new IllegalArgumentException("Nie udało się zapisać wpłaty.");
+        }
+        player.setExperienceLevelAndProgress(xp - amount);
+        player.saveData();
+        xpOfferMenu(player, slot);
+    }
+
+    private void takeXpReward(Player player, int slot) {
+        String path = personal(player, "xp.oferty." + slot);
+        int cost = data.getInt(path + ".cena");
+        if (data.getInt(path + ".wplacono") < cost) return;
+        XpOffer offer = listedXpOffers(player).get(slot);
+        ItemStack item = xpReward(offer);
+        if (item == null) throw new IllegalArgumentException("Ta nagroda jest chwilowo niedostępna.");
+        if (player.getInventory().firstEmpty() < 0) throw new IllegalArgumentException("Zwolnij slot w ekwipunku.");
+        XpOffer replacement = randomXpOffer(personal(player, "xp.oferty"));
+        data.set(path + ".id", replacement.id());
+        data.set(path + ".cena", replacement.cost());
+        data.set(path + ".wplacono", null);
+        if (!plugin.saveData()) {
+            data.set(path + ".id", offer.id());
+            data.set(path + ".cena", cost);
+            data.set(path + ".wplacono", cost);
+            throw new IllegalArgumentException("Nie udało się zapisać odbioru.");
+        }
+        player.getInventory().addItem(item);
+        player.saveData();
+        xpMarket(player);
+    }
+
+    private void exchangeMenu(Player player) {
+        int xp = player.calculateTotalExperiencePoints();
+        Inventory menu = Bukkit.createInventory(null, 27, Component.text("Kantor • masz " + xp + " XP"));
+        int[] amounts = {100, 500, xp / XP_UNIT * XP_UNIT};
+        for (int i = 0; i < amounts.length; i++) {
+            int amount = amounts[i];
+            if (amount > 0) menu.setItem(11 + 2 * i, icon(Material.GOLD_NUGGET,
+                amount + " XP → " + amount / XP_UNIT * COINS_PER_UNIT + " monet"));
+        }
+        menu.setItem(26, icon(Material.ARROW, "Wróć do ofert"));
+        show(player, new View(menu, "kantor-xp", amounts[2], List.of()));
+    }
+
+    private void exchangeXp(Player player, int amount) {
+        int xp = player.calculateTotalExperiencePoints();
+        if (amount <= 0 || xp < amount) throw new IllegalArgumentException("Za mało punktów XP.");
+        long coins = amount / XP_UNIT * (long) COINS_PER_UNIT;
+        UUID id = player.getUniqueId();
+        long balance = plugin.getBalance(id);
+        if (balance > Long.MAX_VALUE - coins) throw new IllegalArgumentException("Saldo osiągnęło limit.");
+        plugin.setShopBalance(id, balance + coins);
+        if (!plugin.saveData()) {
+            plugin.setShopBalance(id, balance);
+            throw new IllegalArgumentException("Nie udało się zapisać wymiany.");
+        }
+        player.setExperienceLevelAndProgress(xp - amount);
+        player.saveData();
+        player.sendMessage("Kantor • " + amount + " XP → " + coins + " KrzywyCoins.");
+        exchangeMenu(player);
     }
 
     private void special(Player player) {
@@ -507,6 +712,28 @@ final class CoinShop implements Listener, org.bukkit.command.TabExecutor {
             if (views.get(player.getUniqueId()) != view) return;
             try {
                 switch (view.type()) {
+                    case "gielda-xp" -> {
+                        if (slot < XP_SLOTS) xpOfferMenu(player, slot);
+                        else if (slot == 22) exchangeMenu(player);
+                        else if (slot == 26) market(player, 0);
+                    }
+                    case "oferta-xp" -> {
+                        int offer = view.page();
+                        if (slot == 26) xpMarket(player);
+                        else if (slot == 13 && view.inventory().getItem(slot) != null
+                            && view.inventory().getItem(slot).getType() == Material.CHEST) takeXpReward(player, offer);
+                        else if (view.inventory().getItem(slot) != null) {
+                            if (slot == 11) payXpOffer(player, offer, 100);
+                            else if (slot == 13) payXpOffer(player, offer, 500);
+                            else if (slot == 15) payXpOffer(player, offer, Integer.MAX_VALUE);
+                        }
+                    }
+                    case "kantor-xp" -> {
+                        if (slot == 26) xpMarket(player);
+                        else if (slot == 11) exchangeXp(player, 100);
+                        else if (slot == 13) exchangeXp(player, 500);
+                        else if (slot == 15 && view.page() > 0) exchangeXp(player, view.page());
+                    }
                     case "menu-plecak" -> {
                         if (slot == 2 && backpackLevel(player) > 0) openBackpack(player);
                         else if (slot == 4 && backpackLevel(player) < UPGRADE_COST.length) {
@@ -524,6 +751,7 @@ final class CoinShop implements Listener, org.bukkit.command.TabExecutor {
                         } else if (slot == 45) market(player, view.page() - 1);
                         else if (slot == 48) mailbox(player);
                         else if (slot == 50) special(player);
+                        else if (slot == 51) xpMarket(player);
                         else if (slot == 53) market(player, view.page() + 1);
                     }
                     case "odbior" -> {

@@ -69,3 +69,10 @@ wpisz `/event hunt claim`, nawet jeśli nie było Cię na serwerze w chwili fina
 Po zakończeniu Polowania nagroda trafia automatycznie do ekwipunku online,
 gdy jest miejsce. Gracze offline dostają ją po powrocie. Automatyczny odbiór
 czeka też na wyjście z osobnej rozgrywki. Komenda odbioru nadal działa.
+
+## Giełda XP
+
+Otwórz `/shop xp` albo kliknij przygotowany stół do zaklinania. Każdy ma
+10 swoich ofert. Punkty XP możesz wpłacać w częściach, a po odbiorze przedmiotu
+losuje się nowa oferta w tym samym slocie. Kantor wymienia każde pełne
+100 punktów XP na 10 KrzywyCoins.
