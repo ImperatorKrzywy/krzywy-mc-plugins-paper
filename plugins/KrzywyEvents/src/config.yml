@@ -143,3 +143,9 @@ new-year-hunt:
   end: '2027-01-01T20:00:00+01:00[Europe/Warsaw]'
   radius: 280
   interval-minutes: 20
+
+# Ustaw w grze przez /event kaucjomat set, patrząc na kompostownik.
+kaucjomat:
+  prog: 64
+  xp: 40
+  przedmioty: [ROTTEN_FLESH, BONE, STRING, SPIDER_EYE]

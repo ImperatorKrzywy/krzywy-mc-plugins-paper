@@ -52,6 +52,7 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
     private ClockRace clockRace;
     private TrueFalseQuiz quiz;
     private NewYearHunt hunt;
+    private DropRecycler recycler;
 
     @Override public void onEnable() {
         saveDefaultConfig();
@@ -70,6 +71,8 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
         quiz.enable();
         hunt = new NewYearHunt(this);
         hunt.enable();
+        recycler = new DropRecycler(this);
+        getServer().getPluginManager().registerEvents(recycler, this);
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getScheduler().runTaskTimer(this, this::tick, 20L, 20L);
     }
@@ -83,6 +86,10 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
     }
 
     @Override public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (args.length == 2 && args[0].equalsIgnoreCase("kaucjomat")) {
+            String prefix = args[1].toLowerCase(Locale.ROOT);
+            return recycler.options(sender).stream().filter(value -> value.startsWith(prefix)).toList();
+        }
         if (args.length == 2 && args[0].equalsIgnoreCase("hunt")) {
             String prefix = args[1].toLowerCase(Locale.ROOT);
             return List.of("copper", "frost", "auto", "claim").stream().filter(value -> value.startsWith(prefix)).toList();
@@ -100,7 +107,7 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
                     || sender.hasPermission("krzywylootboxes.give")) choices.add("admin");
             }
         } else if (args.length == 1) {
-            choices.addAll(List.of("help", "lobby", "pvp", "watch", "parkour", "maze", "quiz", "hunt", "join", "leave", "exit"));
+            choices.addAll(List.of("help", "lobby", "pvp", "watch", "parkour", "maze", "quiz", "hunt", "kaucjomat", "join", "leave", "exit"));
             if (admin) choices.addAll(List.of("start", "status", "stop"));
         } else if (args.length == 2 && args[0].equalsIgnoreCase("pvp")) {
             choices.addAll(List.of("1v1", "ffa", "teams"));
@@ -154,6 +161,10 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
         }
         if (args.length == 0 && sender instanceof Player player) {
             openEventMenu(player);
+            return true;
+        }
+        if (args.length > 0 && args[0].equalsIgnoreCase("kaucjomat")) {
+            recycler.command(sender, args);
             return true;
         }
         if (args.length > 0 && args[0].equalsIgnoreCase("hunt")) {
@@ -240,6 +251,8 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
     void enterParkour(Player player) {
         if (parkourEvent != null) parkourEvent.enter(player);
     }
+
+    void runEventCommand(Player player, String command) { pvpArena.tryPlayerCommand(player, command); }
 
     boolean isPvpBusy(UUID id) { return pvpArena != null && pvpArena.isBusy(id); }
     boolean isClockBusy(UUID id) { return clockRace != null && clockRace.isBusy(id) || quiz != null && quiz.busy(id); }
