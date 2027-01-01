@@ -345,6 +345,19 @@ public final class KrzywyCoins extends JavaPlugin implements Listener {
 
     public long getBalance(UUID player) { return balance(player); }
 
+    public boolean grantRecyclerLeagueReward(UUID player, int amount, String award) {
+        String key = player + ":" + award;
+        if (paidAwards.contains(key)) return true;
+        long previous = balance(player);
+        long updated = Math.addExact(previous, amount);
+        paidAwards.add(key);
+        balances.put(player, updated);
+        if (saveData()) return true;
+        paidAwards.remove(key);
+        balances.put(player, previous);
+        return false;
+    }
+
     private long balance(UUID player) { return balances.getOrDefault(player, 0L); }
 
     private String displayName(UUID player) {

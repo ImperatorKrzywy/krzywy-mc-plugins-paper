@@ -29,15 +29,19 @@ final class DropRecycler implements Listener {
     private BlockDisplay inlet;
     private TextDisplay sign;
     private final NamespacedKey credit;
+    private final RecyclerLeague league;
 
     DropRecycler(KrzywyEvents plugin) {
         this.plugin = plugin;
+        this.league = new RecyclerLeague(plugin);
         this.credit = new NamespacedKey(plugin, "kaucjomat");
     }
 
     List<String> options(CommandSender sender) {
-        return sender.hasPermission("krzywyevents.admin") ? List.of("set", "remove") : List.of();
+        return sender.hasPermission("krzywyevents.admin") ? List.of("top", "history", "set", "remove") : List.of("top", "history");
     }
+
+    void tickLeague() { league.tick(); }
 
     void command(CommandSender sender, String[] args) {
         if (args.length == 1) {
@@ -53,6 +57,10 @@ final class DropRecycler implements Listener {
         }
         if ("deposit".equalsIgnoreCase(args[1]) && sender instanceof Player player) {
             deposit(player);
+            return;
+        }
+        if ("top".equalsIgnoreCase(args[1]) || "history".equalsIgnoreCase(args[1])) {
+            league.show(sender, "history".equalsIgnoreCase(args[1]));
             return;
         }
         if (!sender.hasPermission("krzywyevents.admin")) return;
@@ -172,7 +180,11 @@ final class DropRecycler implements Listener {
         }
         var inventory = player.getInventory();
         var item = inventory.getItemInMainHand();
-        if (item.getType().isAir()) { status(player); return; }
+        if (item.getType().isAir()) {
+            status(player);
+            league.show(player, false);
+            return;
+        }
         boolean accepted = plugin.getConfig().getStringList(CONFIG + "przedmioty").stream()
             .map(Material::matchMaterial).anyMatch(material -> material == item.getType());
         if (!accepted || item.hasItemMeta()) {
@@ -185,6 +197,10 @@ final class DropRecycler implements Listener {
         long total = (long) progress(player) + (long) amount * weight(item.getType());
         int newProgress = (int) (total % threshold);
         int payout = (int) Math.min(Integer.MAX_VALUE, total / threshold * xp());
+        if (!league.deposit(player, (long) amount * weight(item.getType()))) {
+            player.sendMessage("Wpłata chwilowo niedostępna. Spróbuj ponownie.");
+            return;
+        }
         inventory.setItemInMainHand(null);
         player.getPersistentDataContainer().set(credit, PersistentDataType.INTEGER, newProgress);
         if (payout > 0) player.giveExp(payout);

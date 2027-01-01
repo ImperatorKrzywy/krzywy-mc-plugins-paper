@@ -3,11 +3,11 @@ plugins {
 }
 
 val versions = mapOf(
-    "KrzywyEvents" to "1.9.3",
+    "KrzywyEvents" to "1.10.0",
     "KrzywyItems" to "1.3.2",
-    "KrzywyLootboxes" to "1.3.5",
+    "KrzywyLootboxes" to "1.3.6",
     "KrzywyScoreboard" to "1.2.2",
-    "KrzywyCoins" to "1.3.3"
+    "KrzywyCoins" to "1.3.4"
 )
 
 subprojects {

@@ -42,6 +42,21 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
             Math.addExact(count(player, id), amount));
     }
 
+    public boolean grantRecyclerLeagueReward(Player player, List<String> ids, String award) {
+        var receipt = new NamespacedKey(this, "liga/" + award);
+        var data = player.getPersistentDataContainer();
+        if (data.has(receipt, PersistentDataType.BYTE)) return true;
+        var updated = new java.util.HashMap<String, Integer>();
+        for (String id : ids) {
+            if (!boxes.containsKey(id) || id.equals(OCTAVE)) return false;
+            updated.put(id, Math.addExact(updated.getOrDefault(id, count(player, id)), 1));
+        }
+        updated.forEach((id, amount) -> data.set(walletKey(id), PersistentDataType.INTEGER, amount));
+        data.set(receipt, PersistentDataType.BYTE, (byte) 1);
+        player.saveData();
+        return true;
+    }
+
     private void wallet(Player player) {
         var menu = Bukkit.createInventory(null, 27, Component.text("Schowek lootboxów"));
         int slot = 0;
