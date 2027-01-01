@@ -140,13 +140,22 @@ final class DropRecycler implements Listener {
     private int threshold() { return Math.clamp(plugin.getConfig().getInt(CONFIG + "prog", 64), 1, 4096); }
     private int xp() { return Math.clamp(plugin.getConfig().getInt(CONFIG + "xp", 40), 1, 1000); }
 
+    private int weight(Material material) {
+        return material == Material.ROTTEN_FLESH ? 2 : 1;
+    }
+
     private int progress(Player player) {
         return Math.max(0, player.getPersistentDataContainer().getOrDefault(credit, PersistentDataType.INTEGER, 0));
     }
 
     private void status(Player player) {
-        player.sendMessage("Kaucjomat • " + progress(player) + "/" + threshold() + " dropów • " + xp() + " punktów XP za próg.");
-        player.sendMessage("Przyjmuję: " + String.join(", ", plugin.getConfig().getStringList(CONFIG + "przedmioty")) + ".");
+        player.sendMessage("Kaucjomat • " + progress(player) + "/" + threshold() + " punktów • " + xp() + " punktów XP za próg.");
+        String rates = plugin.getConfig().getStringList(CONFIG + "przedmioty").stream()
+            .map(Material::matchMaterial)
+            .filter(java.util.Objects::nonNull)
+            .map(material -> material.name() + " ×" + weight(material))
+            .collect(java.util.stream.Collectors.joining(", "));
+        player.sendMessage("Przyjmuję: " + rates + ".");
     }
 
     private void deposit(Player player) {
@@ -173,7 +182,7 @@ final class DropRecycler implements Listener {
         }
         int amount = item.getAmount();
         int threshold = threshold();
-        long total = (long) progress(player) + amount;
+        long total = (long) progress(player) + (long) amount * weight(item.getType());
         int newProgress = (int) (total % threshold);
         int payout = (int) Math.min(Integer.MAX_VALUE, total / threshold * xp());
         inventory.setItemInMainHand(null);
