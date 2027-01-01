@@ -144,7 +144,7 @@ new-year-hunt:
   radius: 280
   interval-minutes: 20
 
-# Ustaw w grze przez /event kaucjomat set, patrząc na kompostownik.
+# Ustaw w grze przez /event kaucjomat set, patrząc na woskowaną rzeźbioną miedź.
 kaucjomat:
   prog: 64
   xp: 40

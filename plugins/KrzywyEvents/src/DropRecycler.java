@@ -7,7 +7,13 @@ import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
 import org.bukkit.command.CommandSender;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
+import org.bukkit.entity.BlockDisplay;
+import org.bukkit.entity.Display;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.TextDisplay;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -18,7 +24,10 @@ import org.bukkit.persistence.PersistentDataType;
 
 final class DropRecycler implements Listener {
     private static final String CONFIG = "kaucjomat.";
+    private static final Material CASING = Material.WAXED_CHISELED_COPPER;
     private final KrzywyEvents plugin;
+    private BlockDisplay inlet;
+    private TextDisplay sign;
     private final NamespacedKey credit;
 
     DropRecycler(KrzywyEvents plugin) {
@@ -50,19 +59,26 @@ final class DropRecycler implements Listener {
         switch (args[1].toLowerCase(Locale.ROOT)) {
             case "set" -> {
                 if (!(sender instanceof Player player)) {
-                    sender.sendMessage("Ustaw punkt w grze, patrząc na kompostownik.");
+                    sender.sendMessage("Ustaw punkt w grze, patrząc na woskowaną rzeźbioną miedź.");
                     return;
                 }
                 Block block = player.getTargetBlockExact(6);
-                if (block == null || block.getType() != Material.COMPOSTER) {
-                    player.sendMessage("Stań przy kompostowniku i spójrz na niego.");
+                if (block == null || block.getType() != CASING) {
+                    player.sendMessage("Postaw woskowaną rzeźbioną miedź i spójrz na nią.");
                     return;
                 }
+                if (!block.getRelative(0, 1, 0).getType().isAir()) {
+                    player.sendMessage("Zostaw jeden wolny blok nad Kaucjomatem na wrzutnię.");
+                    return;
+                }
+                clearModel();
                 plugin.getConfig().set(CONFIG + "location", block.getLocation());
                 plugin.saveConfig();
+                refreshModel();
                 player.sendMessage("Ustawiono Kaucjomat. Prawy klik ze stosem dropów przyjmuje cały stos.");
             }
             case "remove" -> {
+                clearModel();
                 plugin.getConfig().set(CONFIG + "location", null);
                 plugin.saveConfig();
                 sender.sendMessage("Odłączono Kaucjomat.");
@@ -76,12 +92,46 @@ final class DropRecycler implements Listener {
         return location != null && location.getWorld() != null ? location : null;
     }
 
+    void refreshModel() {
+        Location location = station();
+        if (location == null || !location.getWorld().isChunkLoaded(location.getBlockX() >> 4, location.getBlockZ() >> 4)
+            || location.getBlock().getType() != CASING || !location.getBlock().getRelative(0, 1, 0).getType().isAir()) {
+            clearModel();
+            return;
+        }
+        if (inlet != null && inlet.isValid() && sign != null && sign.isValid()) return;
+        clearModel();
+        inlet = location.getWorld().spawn(location.clone().add(0, 0.94, 0), BlockDisplay.class, display -> {
+            display.setPersistent(false);
+            display.setBlock(Material.HOPPER.createBlockData());
+        });
+        sign = location.getWorld().spawn(location.clone().add(0.5, 2.03, 0.5), TextDisplay.class, display -> {
+            display.setPersistent(false);
+            display.setBillboard(Display.Billboard.CENTER);
+            display.setShadowed(true);
+            display.text(Component.text("KAUCJOMAT", NamedTextColor.GOLD, TextDecoration.BOLD)
+                .append(Component.newline())
+                .append(Component.text("Dropy z mobów → XP", NamedTextColor.YELLOW)));
+        });
+    }
+
+    void clearModel() {
+        if (inlet != null) inlet.remove();
+        if (sign != null) sign.remove();
+        inlet = null;
+        sign = null;
+    }
+
+    private boolean isStationBlock(Block block) {
+        return block.getType() == CASING || block.getType() == Material.COMPOSTER;
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST)
     public void click(PlayerInteractEvent event) {
         if (event.getAction() != Action.RIGHT_CLICK_BLOCK || event.getHand() != EquipmentSlot.HAND) return;
         Block block = event.getClickedBlock();
         Location location = station();
-        if (block == null || location == null || block.getType() != Material.COMPOSTER
+        if (block == null || location == null || !isStationBlock(block)
             || !block.getLocation().equals(location)) return;
         event.setCancelled(true);
         plugin.runEventCommand(event.getPlayer(), "event kaucjomat deposit");
@@ -102,7 +152,7 @@ final class DropRecycler implements Listener {
     private void deposit(Player player) {
         Location location = station();
         if (location == null || player.getWorld() != location.getWorld() || player.getLocation().distanceSquared(location) > 36
-            || location.getBlock().getType() != Material.COMPOSTER) {
+            || !isStationBlock(location.getBlock())) {
             player.sendMessage("Podejdź do Kaucjomatu.");
             return;
         }

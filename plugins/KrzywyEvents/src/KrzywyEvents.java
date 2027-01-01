@@ -75,9 +75,11 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(recycler, this);
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getScheduler().runTaskTimer(this, this::tick, 20L, 20L);
+        getServer().getScheduler().runTaskTimer(this, recycler::refreshModel, 1L, 20L);
     }
 
     @Override public void onDisable() {
+        if (recycler != null) recycler.clearModel();
         if (quiz != null) quiz.stop(false);
         if (clockRace != null) clockRace.stop();
         if (parkourEvent != null) parkourEvent.disable();
