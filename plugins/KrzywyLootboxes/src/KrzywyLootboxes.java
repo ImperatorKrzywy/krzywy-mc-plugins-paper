@@ -22,6 +22,7 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
     private record Box(int rolls, List<Reward> rewards) {}
 
     private final Map<String, Box> boxes = new LinkedHashMap<>();
+    private static final NamespacedKey HORDE_MOB = java.util.Objects.requireNonNull(NamespacedKey.fromString("krzywyevents:horde_mob"));
     private static final String OCTAVE = "oktawowa";
     private static final ZoneId WARSAW = ZoneId.of("Europe/Warsaw");
     private static final List<String> SPECIAL = List.of("kremowka", "holy_water", "holy_water_random", "grzegorz_florida");
@@ -564,6 +565,7 @@ public final class KrzywyLootboxes extends JavaPlugin implements org.bukkit.even
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onOctaveKill(EntityDeathEvent event) {
+        if (event.getEntity().getPersistentDataContainer().has(HORDE_MOB, PersistentDataType.BYTE)) return;
         if (event.getEntity() instanceof org.bukkit.entity.Enemy && event.getEntity().getKiller() != null) {
             tryEarn(event.getEntity().getKiller(), 1);
             monthly(event.getEntity().getKiller(), 2);

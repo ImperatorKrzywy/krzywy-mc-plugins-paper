@@ -834,6 +834,7 @@ final class PvpArena implements Listener {
             case EXIT -> tryPlayerCommand(player, "event exit");
             case MAZE -> tryPlayerCommand(player, "event maze");
             case WATCH -> tryPlayerCommand(player, "event watch");
+            case HORDE -> tryPlayerCommand(player, "event");
             case LOOTBOX -> openLootboxStorage(player);
         }
     }

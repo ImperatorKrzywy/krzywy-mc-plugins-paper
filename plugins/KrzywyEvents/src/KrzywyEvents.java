@@ -53,6 +53,7 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
     private TrueFalseQuiz quiz;
     private NewYearHunt hunt;
     private DropRecycler recycler;
+    private HordeEvent horde;
 
     @Override public void onEnable() {
         saveDefaultConfig();
@@ -71,6 +72,8 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
         quiz.enable();
         hunt = new NewYearHunt(this);
         hunt.enable();
+        horde = new HordeEvent(this);
+        horde.enable();
         recycler = new DropRecycler(this);
         getServer().getPluginManager().registerEvents(recycler, this);
         getServer().getPluginManager().registerEvents(this, this);
@@ -80,6 +83,7 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
     }
 
     @Override public void onDisable() {
+        if (horde != null) horde.disable();
         if (recycler != null) recycler.clearModel();
         if (quiz != null) quiz.stop(false);
         if (clockRace != null) clockRace.stop();
@@ -89,6 +93,10 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
     }
 
     @Override public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (args.length >= 2 && args[0].equalsIgnoreCase("horde")) {
+            String prefix = args[args.length - 1].toLowerCase(Locale.ROOT);
+            return horde.suggest(sender, args).stream().filter(value -> value.startsWith(prefix)).toList();
+        }
         if (args.length == 2 && args[0].equalsIgnoreCase("kaucjomat")) {
             String prefix = args[1].toLowerCase(Locale.ROOT);
             return recycler.options(sender).stream().filter(value -> value.startsWith(prefix)).toList();
@@ -110,7 +118,7 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
                     || sender.hasPermission("krzywylootboxes.give")) choices.add("admin");
             }
         } else if (args.length == 1) {
-            choices.addAll(List.of("help", "lobby", "pvp", "watch", "parkour", "maze", "quiz", "hunt", "kaucjomat", "join", "leave", "exit"));
+            choices.addAll(List.of("help", "lobby", "pvp", "watch", "parkour", "maze", "quiz", "hunt", "horde", "kaucjomat", "join", "leave", "exit"));
             if (admin) choices.addAll(List.of("start", "status", "stop"));
         } else if (args.length == 2 && args[0].equalsIgnoreCase("pvp")) {
             choices.addAll(List.of("1v1", "ffa", "teams"));
@@ -162,6 +170,12 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
             ServerHelp.send(sender, "eventy");
             return true;
         }
+        if (args.length > 0 && args[0].equalsIgnoreCase("horde")) {
+            horde.command(sender, args);
+            return true;
+        }
+        if (args.length == 1 && (args[0].equalsIgnoreCase("opusc") || args[0].equalsIgnoreCase("wyjdz"))
+            && sender instanceof Player player && horde.leave(player)) return true;
         if (args.length == 0 && sender instanceof Player player) {
             openEventMenu(player);
             return true;
@@ -241,6 +255,19 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onEventCommand(org.bukkit.event.player.PlayerCommandPreprocessEvent event) {
         UUID id = event.getPlayer().getUniqueId();
+        if (horde != null && horde.busy(id)) {
+            String message = event.getMessage().substring(1).toLowerCase(Locale.ROOT).strip();
+            String[] parts = message.split("\\s+");
+            String root = parts[0].substring(parts[0].lastIndexOf(':') + 1);
+            boolean own = Set.of("event", "krzywyevent").contains(root);
+            boolean leave = own && parts.length == 2 && Set.of("opusc", "wyjdz", "leave", "exit").contains(parts[1]);
+            boolean hordeCommand = own && parts.length >= 2 && parts[1].equals("horde");
+            if (!leave && !hordeCommand) {
+                event.setCancelled(true);
+                event.getPlayer().sendMessage("Najpierw opuść Hordę przez /event leave.");
+            }
+            return;
+        }
         if (!isParkourBusy(id) && !isClockBusy(id) && (pvpArena == null || !pvpArena.isFighting(id))) return;
         String line = event.getMessage().substring(1).toLowerCase(Locale.ROOT);
         String label = line.split("\\s+", 2)[0];
@@ -258,11 +285,11 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
     void runEventCommand(Player player, String command) { pvpArena.tryPlayerCommand(player, command); }
 
     boolean isPvpBusy(UUID id) { return pvpArena != null && pvpArena.isBusy(id); }
-    boolean isClockBusy(UUID id) { return clockRace != null && clockRace.isBusy(id) || quiz != null && quiz.busy(id); }
+    boolean isClockBusy(UUID id) { return clockRace != null && clockRace.isBusy(id) || quiz != null && quiz.busy(id) || horde != null && horde.busy(id); }
     boolean isParkourBusy(UUID id) { return parkourEvent != null && parkourEvent.isParticipating(id); }
 
     void openEventMenu(Player player) {
-        Inventory menu = Bukkit.createInventory(null, 9, EVENT_MENU_TITLE);
+        Inventory menu = Bukkit.createInventory(null, 18, EVENT_MENU_TITLE);
         boolean inLobby = pvpArena != null && pvpArena.inLobbyWorld(player);
         menu.setItem(0, inLobby ? menuItem(Material.OAK_DOOR, "Wyjdź z lobby", "Wróć do miejsca, z którego przyszedłeś")
             : menuItem(Material.NETHER_STAR, "Lobby eventowe", "Przejdź do świata wydarzeń"));
@@ -276,6 +303,9 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
         if (clockRace != null && clockRace.isAcceptingPlayers())
             menu.setItem(8, menuItem(Material.CLOCK, "Wyścig Zegara", "Dołącz do drużyny w czasie zapisów"));
         if (quiz != null && quiz.accepting()) menu.setItem(7, menuItem(Material.WRITABLE_BOOK, "Quiz Prawda/Fałsz", "Dołącz podczas zapisów"));
+        menu.setItem(9, menuItem(Material.IRON_SWORD, "Trening Hordy", "Rozegraj 5 fal solo"));
+        if (horde.accepting()) menu.setItem(10, menuItem(Material.ZOMBIE_HEAD, "Szturm Hordy", "Dołącz podczas zapisów"));
+        menu.setItem(11, menuItem(Material.SPYGLASS, "Widownia Hordy", "Obejrzyj aktywny Szturm"));
         player.openInventory(menu);
     }
 
@@ -303,6 +333,9 @@ public final class KrzywyEvents extends JavaPlugin implements Listener {
             case 6 -> "krzywylootboxes:lootbox storage";
             case 7 -> quiz.accepting() ? "event quiz join" : null;
             case 8 -> clockRace.isAcceptingPlayers() ? "event join" : null;
+            case 9 -> "event horde train";
+            case 10 -> horde.accepting() ? "event horde join" : null;
+            case 11 -> "event horde watch";
             default -> null;
         };
         if (command == null) return;

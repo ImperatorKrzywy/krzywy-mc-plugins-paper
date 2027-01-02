@@ -149,3 +149,7 @@ kaucjomat:
   prog: 64
   xp: 40
   przedmioty: [ROTTEN_FLESH, BONE, STRING, SPIDER_EYE]
+
+# Szansa na Dźidę za pełne przejście Koszmaru, osobno dla każdego ocalałego.
+horde:
+  caritas-percent: 8

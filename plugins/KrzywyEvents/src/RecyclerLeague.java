@@ -177,23 +177,11 @@ final class RecyclerLeague {
         String award = "liga-kaucjomatu-" + monday;
         int coins = data.getInt(path + ".monety");
         List<String> boxes = data.getStringList(path + ".skrzynki");
-        if (!award("KrzywyCoins", new Class<?>[] {UUID.class, int.class, String.class}, id, coins, award)
-            || !award("KrzywyLootboxes", new Class<?>[] {Player.class, List.class, String.class}, player, boxes, award)) return;
+        if (!EventRewards.coins(id, coins, award)
+            || !EventRewards.boxes(player, boxes, award)) return;
         data.set(path + ".odebrano", true);
         data.set(edition + ".oczekujacy." + id, null);
         if (save()) player.sendMessage("Liga Kaucjomatu • +" + coins + " monet • skrzynki w /lootbox: " + describe(boxes));
     }
 
-    private boolean award(String name, Class<?>[] types, Object... args) {
-        var provider = Bukkit.getPluginManager().getPlugin(name);
-        if (provider == null || !provider.isEnabled()) return false;
-        try {
-            return Boolean.TRUE.equals(provider.getClass().getMethod("grantRecyclerLeagueReward", types).invoke(provider, args));
-        } catch (NoSuchMethodException ex) {
-            return false;
-        } catch (ReflectiveOperationException ex) {
-            plugin.getLogger().warning("Nagroda Ligi Kaucjomatu w " + name + ": " + ex.getMessage());
-            return false;
-        }
-    }
 }

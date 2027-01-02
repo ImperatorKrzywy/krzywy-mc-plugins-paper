@@ -76,3 +76,19 @@ Otwórz `/shop xp` albo kliknij przygotowany stół do zaklinania. Każdy ma
 10 swoich ofert. Punkty XP możesz wpłacać w częściach, a po odbiorze przedmiotu
 losuje się nowa oferta w tym samym slocie. Kantor wymienia każde pełne
 100 punktów XP na 10 KrzywyCoins.
+
+## Szturm i Trening Hordy
+
+Podczas zapisów wpisz `/event horde join` lub kliknij Szturm w menu wydarzeń.
+Trening solo otworzysz przez `/event horde train`, a widownię przez
+`/event horde watch`. Wyjście to `/event leave`. Na arenie dostajesz zestaw
+tymczasowy. Po powrocie odzyskasz poprzedni ekwipunek.
+
+Szturm ma 15 fal. Dostajesz punkty za zabicia do chwili odpadnięcia i bonusy
+za wszystkie ukończone fale. Za istotny udział w pokonaniu bossa wpadają punkty
+za asystę. Pierwsze pełne ukończenie treningu danego dnia daje 10 monet i 30 XP.
+Dzień liczymy według czasu polskiego. Skrzynki sprawdzisz przez `/lootbox`, a
+przedmioty z finału odbierzesz przez `/shop claim`.
+
+Pastylka Oddechu przez 15 sekund ogranicza obrażenia od duszenia po Florydzie
+o 75%. Wypicie zwykłej Wody Święconej kończy duszenie i Siłę z napoju.

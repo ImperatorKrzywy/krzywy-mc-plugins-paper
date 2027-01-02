@@ -15,6 +15,7 @@ enum LobbyStation {
     EXIT(8, 1, -11, Material.LODESTONE, "Powrót", "Wróć do Overworldu"),
     MAZE(-11, 1, 6, Material.CHISELED_STONE_BRICKS, "Labirynt", "Wylosuj trasę"),
     WATCH(-11, 1, -2, Material.TINTED_GLASS, "Widownia", "Zobacz arenę lub mecz"),
+    HORDE(6, 1, 5, Material.BLAST_FURNACE, "Horda", "Zapisy · trening · widownia"),
     LOOTBOX(11, 2, 4, Material.ENDER_CHEST, "Lootboxy", "Otwórz schowek");
 
     private final int x, height, z;

@@ -345,6 +345,25 @@ public final class KrzywyCoins extends JavaPlugin implements Listener {
 
     public long getBalance(UUID player) { return balance(player); }
 
+    public boolean grantHordeItems(Player player, List<String> items, String award) {
+        String key = player.getUniqueId() + ":items:" + award;
+        if (paidAwards.contains(key)) return true;
+        var provider = Bukkit.getPluginManager().getPlugin("KrzywyItems");
+        if (!(provider instanceof com.imperatorkrzywy.krzywyitems.KrzywyItems special) || !provider.isEnabled()) return false;
+        var stack = new ArrayList<org.bukkit.inventory.ItemStack>();
+        for (String id : items) {
+            var item = special.previewItem(id);
+            if (item == null) return false;
+            stack.add(item);
+        }
+        var deliveries = stack.stream().map(item -> shop.enqueue(player, item)).toList();
+        paidAwards.add(key);
+        if (saveData()) return true;
+        paidAwards.remove(key);
+        deliveries.forEach(id -> shop.removeDelivery(player, id));
+        return false;
+    }
+
     public boolean grantRecyclerLeagueReward(UUID player, int amount, String award) {
         String key = player + ":" + award;
         if (paidAwards.contains(key)) return true;

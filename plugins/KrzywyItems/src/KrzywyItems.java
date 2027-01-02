@@ -55,16 +55,34 @@ public final class KrzywyItems extends JavaPlugin implements Listener {
     }
 
     private Florida florida;
+    private NamespacedKey activeFlorida;
     private final EliteHeadwear headwear = new EliteHeadwear(this);
 
     private static final byte STANDARD = 1;
     private static final byte RANDOM = 2;
     private static final byte KREMOWKA = 3;
     private static final byte FLORIDA = 4;
+    private static final byte PASTYLKA = 5;
+    private static final byte DZIDA = 6;
+    private static final class FloridaDose {
+        BukkitTask task;
+        final PotionEffect previousStrength;
+        final long started;
+        final boolean grantedStrength;
+        boolean lozengeUsed;
+        long protectionUntil;
+
+        FloridaDose(PotionEffect previousStrength, boolean grantedStrength) {
+            this.previousStrength = previousStrength;
+            this.grantedStrength = grantedStrength;
+            started = System.nanoTime();
+        }
+    }
     private NamespacedKey holyWaterKey;
     private NamespacedKey specialItemKey;
     private final HeadwearEffects headwearEffects = new HeadwearEffects(this);
-    private final Map<UUID, BukkitTask> choking = new HashMap<>();
+    private final Map<UUID, FloridaDose> choking = new HashMap<>();
+    private final CaritasSpear spear = new CaritasSpear(this);
     private Blessing standardBlessing;
     private List<Blessing> blessings;
     private List<Integer> countWeights;
@@ -73,6 +91,7 @@ public final class KrzywyItems extends JavaPlugin implements Listener {
     public void onEnable() {
         holyWaterKey = new NamespacedKey(this, "holy_water");
         specialItemKey = new NamespacedKey(this, "special_item");
+        activeFlorida = new NamespacedKey(this, "florida_aktywna");
         saveDefaultConfig();
         try {
             getConfig().options().copyDefaults(true);
@@ -87,6 +106,7 @@ public final class KrzywyItems extends JavaPlugin implements Listener {
         Objects.requireNonNull(getCommand("krzywyitems")).setExecutor(this);
         getServer().getPluginManager().registerEvents(this, this);
         headwearEffects.enable();
+        spear.enable();
     }
 
     private Florida loadFlorida() {
@@ -159,7 +179,7 @@ public final class KrzywyItems extends JavaPlugin implements Listener {
                 ? Bukkit.getOnlinePlayers().stream().map(Player::getName).toList() : List.of();
             case 3 -> args[0].equalsIgnoreCase("hat") ? headwear.choices()
                 : args[0].equalsIgnoreCase("give")
-                    ? List.of("holy_water", "holy_water_random", "kremowka", "grzegorz_florida") : List.of();
+                    ? List.of("holy_water", "holy_water_random", "kremowka", "grzegorz_florida", "pastylka_oddechu", "dzida_caritas") : List.of();
             default -> List.of();
         };
         String prefix = args.length == 0 ? "" : args[args.length - 1].toLowerCase(java.util.Locale.ROOT);
@@ -180,6 +200,8 @@ public final class KrzywyItems extends JavaPlugin implements Listener {
             case "holy_water_random" -> RANDOM;
             case "kremowka" -> KREMOWKA;
             case "grzegorz_florida", "florida" -> FLORIDA;
+            case "pastylka_oddechu" -> PASTYLKA;
+            case "dzida_caritas" -> DZIDA;
             default -> 0;
         };
         if (variant == 0) {
@@ -225,7 +247,8 @@ public final class KrzywyItems extends JavaPlugin implements Listener {
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
-        for (byte variant : new byte[] {STANDARD, RANDOM, KREMOWKA, FLORIDA}) {
+        player.getPersistentDataContainer().remove(activeFlorida);
+        for (byte variant : new byte[] {STANDARD, RANDOM, KREMOWKA, FLORIDA, PASTYLKA, DZIDA}) {
             String path = pendingPath(player.getName(), variant);
             long pending = getConfig().getLong(path);
             if (pending <= 0) {
@@ -247,6 +270,8 @@ public final class KrzywyItems extends JavaPlugin implements Listener {
             case RANDOM -> "H₂O ✝ Losowa";
             case KREMOWKA -> "Kremówka";
             case FLORIDA -> "Napój Grzegorza Florydy";
+            case PASTYLKA -> "Pastylka Oddechu";
+            case DZIDA -> "Dźida Miłosierdzia Caritas";
             default -> throw new IllegalArgumentException("Nieznany przedmiot: " + variant);
         };
     }
@@ -263,6 +288,8 @@ public final class KrzywyItems extends JavaPlugin implements Listener {
             case "holy_water_random" -> createWater(RANDOM);
             case "kremowka" -> createSpecialItem(KREMOWKA);
             case "grzegorz_florida" -> createSpecialItem(FLORIDA);
+            case "pastylka_oddechu" -> createSpecialItem(PASTYLKA);
+            case "dzida_caritas" -> createSpecialItem(DZIDA);
             default -> null;
         };
     }
@@ -297,6 +324,8 @@ public final class KrzywyItems extends JavaPlugin implements Listener {
     }
 
     private ItemStack createSpecialItem(byte variant) {
+        if (variant == DZIDA) return spear.create();
+        if (variant == PASTYLKA) return createLozenge();
         boolean isCake = variant == KREMOWKA;
         ItemStack item = new ItemStack(isCake ? Material.PUMPKIN_PIE : Material.POTION);
         var meta = item.getItemMeta();
@@ -317,6 +346,34 @@ public final class KrzywyItems extends JavaPlugin implements Listener {
         meta.getPersistentDataContainer().set(specialItemKey, PersistentDataType.BYTE, variant);
         item.setItemMeta(meta);
         return item;
+    }
+
+    private ItemStack createLozenge() {
+        ItemStack item = new ItemStack(Material.COOKIE);
+        item.editMeta(meta -> {
+            meta.displayName(Component.text(itemName(PASTYLKA), NamedTextColor.AQUA).decoration(TextDecoration.ITALIC, false));
+            meta.lore(List.of(Component.text("Przez 15 s ogranicza duszenie po Florydzie o 75%.", NamedTextColor.GRAY),
+                Component.text("Jedna na dawkę. Zachowuje Siłę z napoju.", NamedTextColor.GRAY)));
+            meta.setItemModel(modelFor("pastylka_oddechu", true));
+            var food = meta.getFood();
+            food.setNutrition(0);
+            food.setSaturation(0);
+            food.setCanAlwaysEat(true);
+            meta.setFood(food);
+            meta.getPersistentDataContainer().set(specialItemKey, PersistentDataType.BYTE, PASTYLKA);
+        });
+        return item;
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void checkLozenge(PlayerItemConsumeEvent event) {
+        var meta = event.getItem().getItemMeta();
+        if (meta == null || meta.getPersistentDataContainer().getOrDefault(specialItemKey, PersistentDataType.BYTE, (byte) 0) != PASTYLKA) return;
+        FloridaDose dose = choking.get(event.getPlayer().getUniqueId());
+        if (dose == null || dose.lozengeUsed) {
+            event.setCancelled(true);
+            event.getPlayer().sendMessage(dose == null ? "Najpierw wypij Florydę." : "Jedna Pastylka Oddechu na dawkę Florydy.");
+        }
     }
 
     private void deliver(Player player, byte variant, int amount) {
@@ -347,6 +404,15 @@ public final class KrzywyItems extends JavaPlugin implements Listener {
         }
         var tags = item.getItemMeta().getPersistentDataContainer();
         byte special = tags.getOrDefault(specialItemKey, PersistentDataType.BYTE, (byte) 0);
+        if (special == PASTYLKA) {
+            FloridaDose dose = choking.get(event.getPlayer().getUniqueId());
+            if (dose != null && !dose.lozengeUsed) {
+                dose.lozengeUsed = true;
+                dose.protectionUntil = System.nanoTime() + 15_000_000_000L;
+                event.getPlayer().sendMessage("Pastylka ogranicza duszenie przez 15 s. Siła działa dalej.");
+            }
+            return;
+        }
         if (special == KREMOWKA && item.getType() == Material.PUMPKIN_PIE) {
             Player player = event.getPlayer();
             player.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, 200, 0));
@@ -366,6 +432,9 @@ public final class KrzywyItems extends JavaPlugin implements Listener {
             return;
         }
 
+        if (variant == STANDARD && endFlorida(event.getPlayer(), true)) {
+            event.getPlayer().sendMessage("Woda Święcona zakończyła duszenie i Siłę z Florydy.");
+        }
         List<Blessing> selected = variant == STANDARD ? List.of(standardBlessing) : rollBlessings();
         Player player = event.getPlayer();
         List<String> applied = new ArrayList<>();
@@ -385,45 +454,68 @@ public final class KrzywyItems extends JavaPlugin implements Listener {
     }
 
     private void startFlorida(Player player) {
-        stopFlorida(player);
-        player.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, florida.seconds() * 20, florida.level() - 1));
+        endFlorida(player, true);
+        PotionEffect previous = player.getPotionEffect(PotionEffectType.STRENGTH);
+        boolean granted = player.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH,
+            florida.seconds() * 20, florida.level() - 1));
+        FloridaDose dose = new FloridaDose(previous, granted);
         var damage = DamageSource.builder(DamageType.DROWN).build();
-        BukkitTask task = new BukkitRunnable() {
+        dose.task = new BukkitRunnable() {
             private int pulses = florida.hits();
+            private int elapsed = florida.delay();
 
             @Override
             public void run() {
-                if (--pulses == 0) {
-                    stopFlorida(player);
+                if (pulses > 0) {
+                    pulses--;
+                    double multiplier = System.nanoTime() < dose.protectionUntil ? 0.25 : 1;
+                    player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_HURT_DROWN, 0.65f, 1.0f);
+                    player.damage(florida.hearts() * 2 * multiplier, damage);
                 }
-                player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_HURT_DROWN, 0.65f, 1.0f);
-                player.damage(florida.hearts() * 2, damage);
+                if (pulses == 0 && elapsed >= florida.seconds()) endFlorida(player, false);
+                elapsed += florida.interval();
             }
         }.runTaskTimer(this, florida.delay() * 20L, florida.interval() * 20L);
-        choking.put(player.getUniqueId(), task);
+        choking.put(player.getUniqueId(), dose);
+        player.getPersistentDataContainer().set(activeFlorida, PersistentDataType.BYTE, (byte) 1);
     }
 
-    private void stopFlorida(Player player) {
-        BukkitTask task = choking.remove(player.getUniqueId());
-        if (task != null) {
-            task.cancel();
+    private boolean endFlorida(Player player, boolean cancelStrength) {
+        FloridaDose dose = choking.remove(player.getUniqueId());
+        if (dose == null) return false;
+        dose.task.cancel();
+        player.getPersistentDataContainer().remove(activeFlorida);
+        if (cancelStrength && dose.grantedStrength) {
+            PotionEffect current = player.getPotionEffect(PotionEffectType.STRENGTH);
+            if (current != null && current.getAmplifier() == florida.level() - 1
+                && current.getDuration() <= florida.seconds() * 20) {
+                player.removePotionEffect(PotionEffectType.STRENGTH);
+                PotionEffect previous = dose.previousStrength;
+                int elapsed = (int) Math.max(0, (System.nanoTime() - dose.started) / 50_000_000L);
+                if (previous != null && (previous.isInfinite() || previous.getDuration() > elapsed)) {
+                    player.addPotionEffect(new PotionEffect(previous.getType(),
+                        previous.isInfinite() ? previous.getDuration() : previous.getDuration() - elapsed,
+                        previous.getAmplifier(), previous.isAmbient(), previous.hasParticles(), previous.hasIcon()));
+                }
+            }
         }
+        return true;
     }
 
     @EventHandler
     public void onDeath(PlayerDeathEvent event) {
-        stopFlorida(event.getEntity());
+        endFlorida(event.getEntity(), false);
     }
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        stopFlorida(event.getPlayer());
+        endFlorida(event.getPlayer(), true);
     }
 
     @Override
     public void onDisable() {
         headwearEffects.disable();
-        choking.values().forEach(BukkitTask::cancel);
+        for (Player player : Bukkit.getOnlinePlayers()) endFlorida(player, true);
         choking.clear();
     }
 

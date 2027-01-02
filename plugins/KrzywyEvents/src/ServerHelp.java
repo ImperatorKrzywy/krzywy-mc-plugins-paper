@@ -18,6 +18,11 @@ final class ServerHelp {
                 line(sender, "/event hunt", "pokaż wynik i składy sylwestrowego Polowania");
                 line(sender, "/event hunt claim", "odbierz nagrody po zakończeniu");
                 line(sender, "/event watch [1|2|3]", "obejrzyj arenę lub trwającą walkę");
+                line(sender, "/event horde train", "pięć fal treningowych solo");
+                line(sender, "/event horde join", "dołącz do Szturmu w czasie zapisów");
+                line(sender, "/event horde watch", "otwórz widownię Szturmu");
+                line(sender, "/event kaucjomat top", "ranking i czas do zamknięcia Ligi");
+                line(sender, "/event kaucjomat history", "wyniki ostatniej zamkniętej edycji");
                 line(sender, "/event parkour", "Parkour dnia");
                 line(sender, "/event maze [1|2|3]", "wybierz labirynt lub wylosuj mapę");
                 line(sender, "/event join", "dołącz podczas zapisów do Wyścigu Zegara");
@@ -37,6 +42,7 @@ final class ServerHelp {
                 line(sender, "/coins [balance|top|playtime]", "saldo, ranking lub czas aktywnej gry");
                 line(sender, "/shop", "rynek graczy i zakup jednej sztuki w oficjalnym sklepie");
                 line(sender, "/shop sell <cena>", "wystaw cały stos trzymany w głównej ręce");
+                line(sender, "/shop xp", "giełda przedmiotów i kantor doświadczenia");
                 line(sender, "/shop claim", "odbierz kupione i wycofane przedmioty");
                 line(sender, "/backpack [upgrade]", "otwórz plecak lub kup kolejne 9 miejsc");
                 line(sender, "/daily", "kalendarz nagród za aktywną grę");
@@ -76,6 +82,9 @@ final class ServerHelp {
         if (events) {
             line(sender, "/event start <scenariusz|random>", "uruchom zrzuty; np. mikolajki, zaopatrzenie, goraczka-zlota, blysk");
             line(sender, "/event start drops duration:30m interval:5m area:spawn", "własny zrzut. Możesz dopisać loot:<pula>, chest:remove|keep|10m i name:<tekst>");
+            line(sender, "/event horde open <normal|hard|nightmare>", "otwórz zapisy do Szturmu");
+            line(sender, "/event horde start", "rozpocznij Szturm");
+            line(sender, "/event horde stop", "zakończ Szturm i rozlicz dotychczasowe wyniki");
             line(sender, "/event start zegar", "otwórz zapisy do drużynowego Wyścigu Zegara");
             line(sender, "/event start sylwester", "osobny mini-event z sylwestrowymi zrzutami");
             line(sender, "/event stop zegar", "zakończ wyścig");
@@ -89,7 +98,7 @@ final class ServerHelp {
         if (boxes) line(sender, "/lootbox give <gracz> <typ> [ilosc]", "wydaj skrzynki do schowka gracza online");
         if (items) {
             line(sender, "/krzywyitems give <gracz> <id> [ilosc]", "wydaj specjalny przedmiot");
-            sender.sendMessage("ID przedmiotów: holy_water, holy_water_random, kremowka, grzegorz_florida");
+            sender.sendMessage("ID przedmiotów: holy_water, holy_water_random, kremowka, grzegorz_florida, pastylka_oddechu, dzida_caritas");
         }
         return true;
     }

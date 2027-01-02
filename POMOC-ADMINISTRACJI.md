@@ -79,3 +79,13 @@ Polecenia `/plecak remove` i `/schowek remove` odłączają punkty obsługi.
 
 Postaw stół do zaklinania, spójrz na niego i wpisz `/shop xp set`.
 Polecenie `/shop xp remove` odłącza punkt.
+
+## Szturm Hordy
+
+Użyj `/event horde open <normal|hard|nightmare>`, a po zapisach
+`/event horde start`. `/event horde stop` kończy Szturm i rozlicza wynik.
+Areny powstają na żądanie w świecie eventowym. Rozgrywka wymaga trudności świata
+innej niż Peaceful. Parametr `horde.caritas-percent` określa szansę na Dźidę za
+ukończenie Koszmaru. Domyślna wartość to 8%. Na potrzeby testu wydaj
+`/krzywyitems give <gracz> dzida_caritas` lub
+`/krzywyitems give <gracz> pastylka_oddechu`.
